@@ -21,7 +21,10 @@ const props = withDefaults(
 
 const localIcon = computed(() => {
 	const path = props.instance.icon_path
-	return path && !/^https?:/.test(path) && !path.toLowerCase().endsWith('.svg') ? path : undefined
+	const lower = path?.toLowerCase()
+	return path && !/^https?:/.test(path) && !lower?.endsWith('.svg') && !lower?.endsWith('.gif')
+		? path
+		: undefined
 })
 const appSettings = useAppSettings()
 const compactMode = computed(() => appSettings.compactInstanceCards)

@@ -29,6 +29,15 @@ pub async fn get_image_thumbnail<R: Runtime>(
         )
         .into());
     }
+    let is_gif = tauri::async_runtime::spawn_blocking({
+        let path = path.clone();
+        move || is_gif_file(&path)
+    })
+    .await
+    .map_err(std::io::Error::other)?;
+    if is_gif {
+        return Ok(super::utils::tauri_convert_file_src(&path)?.to_string());
+    }
     let cache = theseus::State::get()
         .await?
         .directories
@@ -45,6 +54,23 @@ pub async fn get_image_thumbnail<R: Runtime>(
     .await
     .map_err(std::io::Error::other)??;
     Ok(super::utils::tauri_convert_file_src(&thumbnail)?.to_string())
+}
+
+fn is_gif_file(path: &Path) -> bool {
+    if path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("gif"))
+    {
+        return true;
+    }
+
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut header = [0u8; 6];
+    std::io::Read::read_exact(&mut file, &mut header).is_ok()
+        && (header == *b"GIF87a" || header == *b"GIF89a")
 }
 
 fn create_thumbnail(

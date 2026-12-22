@@ -43,13 +43,10 @@ pub(super) async fn shared_instance_server_icon(
     };
     let cached = match cached {
         Some(cached)
-            if cached.filename.len() == 44
-                && cached.filename.ends_with(".png")
-                && cached.filename.as_bytes()[..40]
-                    .iter()
-                    .all(u8::is_ascii_hexdigit)
-                && tokio::fs::try_exists(icons.join(&cached.filename))
-                    .await? =>
+            if crate::api::instance::is_cached_icon_filename(
+                &cached.filename,
+            ) && tokio::fs::try_exists(icons.join(&cached.filename))
+                .await? =>
         {
             Some(cached)
         }

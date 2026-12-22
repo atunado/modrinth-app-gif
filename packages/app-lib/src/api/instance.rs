@@ -60,7 +60,8 @@ pub use self::icon::{
     get_recent_icon_configs,
 };
 pub(crate) use self::icon::{
-    cache_icon, cache_icon_from_path, migrate_legacy_icons,
+    cache_icon, cache_icon_from_path, is_cached_icon_filename,
+    migrate_legacy_icons,
 };
 pub use self::install::{get_optimal_jre_key, get_recommended_java_version};
 pub(crate) use self::lifecycle::create;

@@ -15,6 +15,7 @@ use std::io::{BufRead, BufReader, Cursor, Seek};
 use std::path::{Path, PathBuf};
 
 const INSTANCE_ICON_MAX_BYTES: usize = 4 * 1024 * 1024;
+const INSTANCE_ICON_GIF_MAX_BYTES: usize = 16 * 1024 * 1024;
 const INSTANCE_ICON_MAX_DIMENSION: u32 = 512;
 const INSTANCE_ICON_MAX_DECODE_BYTES: u64 = 256 * 1024 * 1024;
 static INSTANCE_ICON_DECODES: tokio::sync::Semaphore =
@@ -28,6 +29,28 @@ const REMOTE_ICON_MAX_AGE: std::time::Duration =
     std::time::Duration::from_secs(24 * 60 * 60);
 static REMOTE_ICON_DOWNLOADS: tokio::sync::Semaphore =
     tokio::sync::Semaphore::const_new(4);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CachedIconFormat {
+    Png,
+    Gif,
+}
+
+impl CachedIconFormat {
+    const fn extension(self) -> &'static str {
+        match self {
+            Self::Png => "png",
+            Self::Gif => "gif",
+        }
+    }
+
+    const fn max_bytes(self) -> usize {
+        match self {
+            Self::Png => INSTANCE_ICON_MAX_BYTES,
+            Self::Gif => INSTANCE_ICON_GIF_MAX_BYTES,
+        }
+    }
+}
 
 enum LegacyIconAction {
     Keep,
@@ -148,10 +171,13 @@ async fn download_remote_icon(source: &str) -> crate::Result<Bytes> {
     Ok(Bytes::from(bytes))
 }
 
-fn is_cached_icon_filename(filename: &str) -> bool {
-    filename.strip_suffix(".png").is_some_and(|hash| {
-        hash.len() == 40 && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
-    })
+pub(crate) fn is_cached_icon_filename(filename: &str) -> bool {
+    filename
+        .strip_suffix(".png")
+        .or_else(|| filename.strip_suffix(".gif"))
+        .is_some_and(|hash| {
+            hash.len() == 40 && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+        })
 }
 
 pub async fn edit_generated_icon(
@@ -255,7 +281,9 @@ async fn cache_generated_icon_with_state(
         render_generated_icon(background, &symbol_bytes)
     })
     .await??;
-    let file = write_cached_icon(Bytes::from(icon_bytes), state).await?;
+    let file =
+        write_cached_icon(Bytes::from(icon_bytes), CachedIconFormat::Png, state)
+            .await?;
 
     Ok(file.to_string_lossy().to_string())
 }
@@ -265,17 +293,22 @@ pub(crate) async fn cache_icon(
     state: &State,
 ) -> crate::Result<PathBuf> {
     let permit = INSTANCE_ICON_DECODES.acquire().await?;
-    let bytes = tokio::task::spawn_blocking(move || {
+    let (bytes, format) = tokio::task::spawn_blocking(move || {
         let _permit = permit;
         if looks_like_svg(&bytes) {
             return Err(svg_not_supported_error());
         }
+        if is_gif_bytes(&bytes) {
+            let validated = validate_gif_icon(bytes)?;
+            return Ok((validated, CachedIconFormat::Gif));
+        }
 
-        normalize_raster(Cursor::new(bytes))
+        let normalized = normalize_raster(Cursor::new(bytes))?;
+        Ok((normalized, CachedIconFormat::Png))
     })
     .await??;
 
-    write_cached_icon(bytes, state).await
+    write_cached_icon(bytes, format, state).await
 }
 
 pub(crate) async fn cache_icon_from_path(
@@ -284,29 +317,51 @@ pub(crate) async fn cache_icon_from_path(
 ) -> crate::Result<PathBuf> {
     let icon_path = icon_path.to_path_buf();
     let permit = INSTANCE_ICON_DECODES.acquire().await?;
-    let bytes = tokio::task::spawn_blocking(move || {
+    let (bytes, format) = tokio::task::spawn_blocking(move || {
         let _permit = permit;
         let file = StdFile::open(&icon_path).context(ErrorKind::InputError(
             format!("could not open instance icon {}", icon_path.display()),
         ))?;
+        let file_len = file
+            .metadata()
+            .context(ErrorKind::InputError(format!(
+                "could not inspect instance icon {}",
+                icon_path.display()
+            )))?
+            .len();
         let mut reader = BufReader::new(file);
-        let looks_like_svg = {
+        let (looks_like_svg, is_gif) = {
             let bytes =
                 reader.fill_buf().context(ErrorKind::InputError(format!(
                     "could not inspect instance icon {}",
                     icon_path.display()
                 )))?;
-            looks_like_svg(bytes)
+            (looks_like_svg(bytes), is_gif_bytes(bytes))
         };
         if has_svg_extension(&icon_path) || looks_like_svg {
             return Err(svg_not_supported_error());
         }
+        if is_gif {
+            if file_len >= INSTANCE_ICON_GIF_MAX_BYTES as u64 {
+                return Err(icon_too_large_error(INSTANCE_ICON_GIF_MAX_BYTES));
+            }
+            let mut raw = Vec::new();
+            std::io::Read::read_to_end(&mut reader, &mut raw).context(
+                ErrorKind::InputError(format!(
+                    "could not read instance icon {}",
+                    icon_path.display()
+                )),
+            )?;
+            let validated = validate_gif_icon(Bytes::from(raw))?;
+            return Ok((validated, CachedIconFormat::Gif));
+        }
 
-        normalize_raster(reader)
+        let normalized = normalize_raster(reader)?;
+        Ok((normalized, CachedIconFormat::Png))
     })
     .await??;
 
-    write_cached_icon(bytes, state).await
+    write_cached_icon(bytes, format, state).await
 }
 
 pub(crate) async fn migrate_legacy_icons() -> crate::Result<()> {
@@ -405,10 +460,11 @@ async fn apply_instance_icon(
 
 async fn write_cached_icon(
     bytes: Bytes,
+    format: CachedIconFormat,
     state: &State,
 ) -> crate::Result<PathBuf> {
-    if bytes.len() >= INSTANCE_ICON_MAX_BYTES {
-        return Err(icon_too_large_error());
+    if bytes.len() >= format.max_bytes() {
+        return Err(icon_too_large_error(format.max_bytes()));
     }
 
     let hash = sha1_async(bytes.clone()).await?;
@@ -416,7 +472,7 @@ async fn write_cached_icon(
         .directories
         .caches_dir()
         .join("icons")
-        .join(format!("{hash}.png"));
+        .join(format!("{hash}.{}", format.extension()));
     let already_cached = tokio::fs::metadata(&path)
         .await
         .is_ok_and(|metadata| metadata.len() == bytes.len() as u64);
@@ -482,6 +538,18 @@ fn inspect_legacy_icon(icon_path: &Path) -> crate::Result<LegacyIconAction> {
         return Ok(LegacyIconAction::Remove);
     }
 
+    if is_gif_bytes(bytes) {
+        if has_gif_extension(icon_path)
+            && metadata.len() < INSTANCE_ICON_GIF_MAX_BYTES as u64
+            && ImageReader::with_format(reader, ImageFormat::Gif)
+                .into_dimensions()
+                .is_ok()
+        {
+            return Ok(LegacyIconAction::Keep);
+        }
+        return Ok(LegacyIconAction::Normalize);
+    }
+
     let is_png =
         image::guess_format(bytes).ok() == Some(image::ImageFormat::Png);
     if is_png
@@ -501,10 +569,29 @@ fn inspect_legacy_icon(icon_path: &Path) -> crate::Result<LegacyIconAction> {
 
 fn validate_normalized_icon(normalized: Vec<u8>) -> crate::Result<Bytes> {
     if normalized.len() >= INSTANCE_ICON_MAX_BYTES {
-        return Err(icon_too_large_error());
+        return Err(icon_too_large_error(INSTANCE_ICON_MAX_BYTES));
     }
 
     Ok(Bytes::from(normalized))
+}
+
+fn validate_gif_icon(bytes: Bytes) -> crate::Result<Bytes> {
+    if bytes.len() >= INSTANCE_ICON_GIF_MAX_BYTES {
+        return Err(icon_too_large_error(INSTANCE_ICON_GIF_MAX_BYTES));
+    }
+    if !is_gif_bytes(&bytes) {
+        bail!(ErrorKind::InputError(
+            "could not identify GIF instance icon".to_string(),
+        ));
+    }
+
+    ImageReader::with_format(Cursor::new(bytes.as_ref()), ImageFormat::Gif)
+        .into_dimensions()
+        .context(ErrorKind::InputError(
+            "could not validate GIF instance icon".to_string(),
+        ))?;
+
+    Ok(bytes)
 }
 
 fn validate_icon_config(
@@ -610,15 +697,25 @@ fn looks_like_svg(bytes: &[u8]) -> bool {
         .any(|window| window.eq_ignore_ascii_case(b"<svg"))
 }
 
+fn is_gif_bytes(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a")
+}
+
+fn has_gif_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("gif"))
+}
+
 fn has_svg_extension(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"))
 }
 
-fn icon_too_large_error() -> crate::Error {
+fn icon_too_large_error(max_bytes: usize) -> crate::Error {
     ErrorKind::InputError(format!(
-        "instance icons must be smaller than {INSTANCE_ICON_MAX_BYTES} bytes"
+        "instance icons must be smaller than {max_bytes} bytes"
     ))
     .into()
 }
@@ -631,10 +728,45 @@ fn svg_not_supported_error() -> crate::Error {
 #[cfg(test)]
 mod tests {
     use super::{
-        GENERATED_ICON_SIZE, ValidatedIconBackground, render_generated_icon,
+        GENERATED_ICON_SIZE, LegacyIconAction, ValidatedIconBackground,
+        inspect_legacy_icon, is_cached_icon_filename, is_gif_bytes,
+        render_generated_icon, validate_gif_icon,
     };
+    use bytes::Bytes;
     use image::{DynamicImage, ImageFormat, Rgba, RgbaImage};
     use std::io::Cursor;
+
+    fn sample_animated_gif(width: u16, height: u16) -> Vec<u8> {
+        let mut gif = Vec::new();
+        // Header
+        gif.extend_from_slice(b"GIF89a");
+        // Logical Screen Descriptor
+        gif.extend_from_slice(&width.to_le_bytes());
+        gif.extend_from_slice(&height.to_le_bytes());
+        gif.push(0x80); // Global Color Table flag, 2 colors
+        gif.push(0x00); // Background color index
+        gif.push(0x00); // Pixel aspect ratio
+        // Global Color Table (2 RGB colors)
+        gif.extend_from_slice(&[255, 0, 0, 0, 0, 255]);
+        // NETSCAPE2.0 looping extension
+        gif.extend_from_slice(&[
+            0x21, 0xFF, 0x0B, b'N', b'E', b'T', b'S', b'C', b'A', b'P', b'E',
+            b'2', b'.', b'0', 0x03, 0x01, 0x00, 0x00, 0x00,
+        ]);
+        // Frame 1 (1x1 image descriptor + LZW data)
+        gif.extend_from_slice(&[
+            0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02,
+            0x02, 0x44, 0x01, 0x00,
+        ]);
+        // Frame 2 (1x1 image descriptor + LZW data)
+        gif.extend_from_slice(&[
+            0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02,
+            0x02, 0x4C, 0x01, 0x00,
+        ]);
+        // Trailer
+        gif.push(0x3B);
+        gif
+    }
 
     fn png(pixel: Rgba<u8>) -> Vec<u8> {
         let mut bytes = Cursor::new(Vec::new());
@@ -694,5 +826,51 @@ mod tests {
             icon.get_pixel(0, GENERATED_ICON_SIZE - 1),
             &Rgba([110, 120, 130, 255])
         );
+    }
+
+    #[test]
+    fn gif_magic_bytes_detection_matches_only_gifs() {
+        assert!(is_gif_bytes(b"GIF87a..."));
+        assert!(is_gif_bytes(b"GIF89a..."));
+        assert!(!is_gif_bytes(b"\x89PNG\r\n\x1a\n"));
+        assert!(!is_gif_bytes(b"<svg></svg>"));
+        assert!(!is_gif_bytes(b"GIF88a"));
+    }
+
+    #[test]
+    fn cached_icon_filename_accepts_png_and_gif_hashes() {
+        let hash = "0123456789abcdef0123456789abcdef01234567";
+        assert!(is_cached_icon_filename(&format!("{hash}.png")));
+        assert!(is_cached_icon_filename(&format!("{hash}.gif")));
+        assert!(!is_cached_icon_filename(&format!("{hash}.webp")));
+        assert!(!is_cached_icon_filename("short.gif"));
+        assert!(!is_cached_icon_filename(&format!("{hash}.PNG")));
+    }
+
+    #[test]
+    fn validate_gif_icon_preserves_raw_bytes() {
+        let raw = sample_animated_gif(600, 600);
+        let validated = validate_gif_icon(Bytes::from(raw.clone())).unwrap();
+        assert_eq!(validated.as_ref(), raw.as_slice());
+    }
+
+    #[test]
+    fn inspect_legacy_icon_keeps_large_valid_gif_and_normalizes_wrong_ext() {
+        let dir = tempfile::tempdir().unwrap();
+        let raw = sample_animated_gif(600, 600);
+
+        let gif_path = dir.path().join("animated.gif");
+        std::fs::write(&gif_path, &raw).unwrap();
+        assert!(matches!(
+            inspect_legacy_icon(&gif_path).unwrap(),
+            LegacyIconAction::Keep
+        ));
+
+        let wrong_ext_path = dir.path().join("animated.png");
+        std::fs::write(&wrong_ext_path, &raw).unwrap();
+        assert!(matches!(
+            inspect_legacy_icon(&wrong_ext_path).unwrap(),
+            LegacyIconAction::Normalize
+        ));
     }
 }
