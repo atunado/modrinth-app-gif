@@ -41,7 +41,10 @@ const thumbnail = useImageThumbnail(
 	() => ('modified' in props.instance ? String(props.instance.modified) : ''),
 )
 const staticGifPath = computed(() =>
-	localGifIcon.value && gifSettings.libraryAnimateOnlyOnHover ? localGifIcon.value : undefined,
+	localGifIcon.value &&
+	(!gifSettings.enableAnimatedGifIcons || gifSettings.libraryAnimateOnlyOnHover)
+		? localGifIcon.value
+		: undefined,
 )
 const staticGifThumbnail = useImageThumbnail(
 	staticGifPath,
@@ -49,9 +52,14 @@ const staticGifThumbnail = useImageThumbnail(
 	() => ('modified' in props.instance ? String(props.instance.modified) : ''),
 	true,
 )
+const shouldAnimateGif = computed(
+	() =>
+		gifSettings.enableAnimatedGifIcons &&
+		(!gifSettings.libraryAnimateOnlyOnHover || isHovered.value),
+)
 const iconSrc = computed(() => {
 	if (localGifIcon.value) {
-		if (gifSettings.libraryAnimateOnlyOnHover && !isHovered.value) {
+		if (!shouldAnimateGif.value) {
 			return staticGifThumbnail.value ?? getInstanceIconUrl(props.instance.icon_path)
 		}
 		return getInstanceIconUrl(props.instance.icon_path)

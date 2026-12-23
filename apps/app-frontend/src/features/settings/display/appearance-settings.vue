@@ -27,18 +27,30 @@ const gifLabels = computed(() =>
 	isTurkish.value
 		? {
 				heading: 'Hareketli GIF ikonları',
+				masterTitle: 'Hareketli GIF ikonlarını etkinleştir',
+				masterDescription:
+					'Kapatıldığında tüm GIF ikonları standart Modrinth App gibi ilk karede sabit durur. Dosyalarınız silinmez.',
 				sidebarTitle: 'Sol menüde yalnızca seçili ikonu oynat',
 				sidebarDescription:
 					'Sol menüdeki GIF ikonlarını yalnızca şu an seçili olan kurulum için oynatır.',
+				sidebarHoverTitle: 'Sol menüde üzerine gelinen ikonu da oynat',
+				sidebarHoverDescription:
+					'Sol menüde seçili olmasa bile fare ile üzerine geldiğin kurulumun GIF ikonunu oynatır.',
 				libraryTitle: 'Kütüphane kartlarında yalnızca üzerine gelince oynat',
 				libraryDescription:
 					'Kütüphane sayfasındaki GIF ikonlarını yalnızca fare ile üzerine gelindiğinde oynatır.',
 			}
 		: {
 				heading: 'Animated GIF icons',
+				masterTitle: 'Enable animated GIF icons',
+				masterDescription:
+					'Turn off to freeze all GIF icons on their first frame like standard Modrinth App. Your GIF files are kept.',
 				sidebarTitle: 'Only animate selected sidebar icon',
 				sidebarDescription:
 					'Pause GIF icons in the left sidebar except for the currently selected instance.',
+				sidebarHoverTitle: 'Also animate sidebar icon on hover',
+				sidebarHoverDescription:
+					'Play a sidebar instance GIF icon when you hover over it with your mouse.',
 				libraryTitle: 'Only animate library card icons on hover',
 				libraryDescription:
 					'Pause GIF icons on Library cards until you hover over them with your mouse.',
@@ -189,6 +201,26 @@ provideAppearanceSettings({
 		<div class="mt-4 flex flex-col gap-6">
 			<div class="flex items-center justify-between gap-4">
 				<div>
+					<h3 id="gif-enable-master-label" class="m-0 text-lg font-semibold text-contrast">
+						{{ gifLabels.masterTitle }}
+					</h3>
+					<p id="gif-enable-master-description" class="m-0 mt-1">
+						{{ gifLabels.masterDescription }}
+					</p>
+				</div>
+				<Toggle
+					id="gif-enable-master"
+					v-model="gifSettings.enableAnimatedGifIcons"
+					aria-labelledby="gif-enable-master-label"
+					aria-describedby="gif-enable-master-description"
+				/>
+			</div>
+
+			<div
+				class="flex items-center justify-between gap-4 transition-opacity"
+				:class="{ 'opacity-50': !gifSettings.enableAnimatedGifIcons }"
+			>
+				<div>
 					<h3 id="gif-sidebar-selected-only-label" class="m-0 text-lg font-semibold text-contrast">
 						{{ gifLabels.sidebarTitle }}
 					</h3>
@@ -199,12 +231,42 @@ provideAppearanceSettings({
 				<Toggle
 					id="gif-sidebar-selected-only"
 					v-model="gifSettings.sidebarAnimateOnlySelected"
+					:disabled="!gifSettings.enableAnimatedGifIcons"
 					aria-labelledby="gif-sidebar-selected-only-label"
 					aria-describedby="gif-sidebar-selected-only-description"
 				/>
 			</div>
 
-			<div class="flex items-center justify-between gap-4">
+			<div
+				class="flex items-center justify-between gap-4 transition-opacity"
+				:class="{
+					'opacity-50':
+						!gifSettings.enableAnimatedGifIcons || !gifSettings.sidebarAnimateOnlySelected,
+				}"
+			>
+				<div>
+					<h3 id="gif-sidebar-hover-label" class="m-0 text-lg font-semibold text-contrast">
+						{{ gifLabels.sidebarHoverTitle }}
+					</h3>
+					<p id="gif-sidebar-hover-description" class="m-0 mt-1">
+						{{ gifLabels.sidebarHoverDescription }}
+					</p>
+				</div>
+				<Toggle
+					id="gif-sidebar-hover"
+					v-model="gifSettings.sidebarAnimateOnHover"
+					:disabled="
+						!gifSettings.enableAnimatedGifIcons || !gifSettings.sidebarAnimateOnlySelected
+					"
+					aria-labelledby="gif-sidebar-hover-label"
+					aria-describedby="gif-sidebar-hover-description"
+				/>
+			</div>
+
+			<div
+				class="flex items-center justify-between gap-4 transition-opacity"
+				:class="{ 'opacity-50': !gifSettings.enableAnimatedGifIcons }"
+			>
 				<div>
 					<h3 id="gif-library-hover-only-label" class="m-0 text-lg font-semibold text-contrast">
 						{{ gifLabels.libraryTitle }}
@@ -216,6 +278,7 @@ provideAppearanceSettings({
 				<Toggle
 					id="gif-library-hover-only"
 					v-model="gifSettings.libraryAnimateOnlyOnHover"
+					:disabled="!gifSettings.enableAnimatedGifIcons"
 					aria-labelledby="gif-library-hover-only-label"
 					aria-describedby="gif-library-hover-only-description"
 				/>

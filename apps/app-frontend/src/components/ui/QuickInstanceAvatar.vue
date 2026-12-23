@@ -12,12 +12,14 @@ const props = withDefaults(
 		instanceId: string
 		modified?: string | number | null
 		selected?: boolean
+		hovered?: boolean
 		installing?: boolean
 	}>(),
 	{
 		iconPath: null,
 		modified: null,
 		selected: false,
+		hovered: false,
 		installing: false,
 	},
 )
@@ -29,9 +31,13 @@ const localGifIcon = computed(() => {
 	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
 })
 
-const staticGifPath = computed(() =>
-	localGifIcon.value && gifSettings.sidebarAnimateOnlySelected ? localGifIcon.value : undefined,
+const needsStaticFrame = computed(
+	() =>
+		!!localGifIcon.value &&
+		(!gifSettings.enableAnimatedGifIcons || gifSettings.sidebarAnimateOnlySelected),
 )
+
+const staticGifPath = computed(() => (needsStaticFrame.value ? localGifIcon.value : undefined))
 
 const staticGifThumbnail = useImageThumbnail(
 	staticGifPath,
@@ -40,8 +46,16 @@ const staticGifThumbnail = useImageThumbnail(
 	true,
 )
 
+const shouldAnimate = computed(
+	() =>
+		gifSettings.enableAnimatedGifIcons &&
+		(!gifSettings.sidebarAnimateOnlySelected ||
+			props.selected ||
+			(gifSettings.sidebarAnimateOnHover && props.hovered)),
+)
+
 const iconSrc = computed(() => {
-	if (localGifIcon.value && gifSettings.sidebarAnimateOnlySelected && !props.selected) {
+	if (localGifIcon.value && !shouldAnimate.value) {
 		return staticGifThumbnail.value ?? getInstanceIconUrl(props.iconPath)
 	}
 	return getInstanceIconUrl(props.iconPath)

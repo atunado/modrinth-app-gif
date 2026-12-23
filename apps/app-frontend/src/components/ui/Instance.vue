@@ -21,6 +21,8 @@ import { useRouter } from 'vue-router'
 
 import { useAppEvent } from '@/composables/use-app-event'
 import { handleSevereError } from '@/composables/use-error.js'
+import { useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import { install_existing_instance, install_pack_to_existing_instance } from '@/helpers/install'
 import { getInstanceIconUrl, kill, run } from '@/helpers/instance'
 import { get_by_instance_id } from '@/helpers/process'
@@ -58,6 +60,35 @@ const props = defineProps({
 })
 
 const playing = ref(false)
+const gifSettings = useGifIconSettings()
+const isHovered = ref(false)
+const localGifIcon = computed(() => {
+	const path = props.instance.icon_path
+	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
+})
+const staticGifPath = computed(() =>
+	localGifIcon.value &&
+	(!gifSettings.enableAnimatedGifIcons || gifSettings.libraryAnimateOnlyOnHover)
+		? localGifIcon.value
+		: undefined,
+)
+const staticGifThumbnail = useImageThumbnail(
+	staticGifPath,
+	96,
+	() => props.instance.modified ?? '',
+	true,
+)
+const shouldAnimateGif = computed(
+	() =>
+		gifSettings.enableAnimatedGifIcons &&
+		(!gifSettings.libraryAnimateOnlyOnHover || isHovered.value),
+)
+const iconSrc = computed(() => {
+	if (localGifIcon.value && !shouldAnimateGif.value) {
+		return staticGifThumbnail.value ?? getInstanceIconUrl(props.instance.icon_path)
+	}
+	return getInstanceIconUrl(props.instance.icon_path)
+})
 const loading = ref(false)
 const modLoading = computed(
 	() =>
@@ -150,11 +181,17 @@ onMounted(() => {
 		<div
 			class="card-surface border-0 grid grid-cols-[auto_1fr_auto] bg-bg-raised rounded-xl p-3 pl-4 gap-2 cursor-pointer hover:brightness-90 transition-all"
 			@click="seeInstance"
-			@mouseenter="checkProcess"
+			@mouseenter="
+				() => {
+					isHovered = true
+					checkProcess()
+				}
+			"
+			@mouseleave="isHovered = false"
 		>
 			<Avatar
 				size="48px"
-				:src="getInstanceIconUrl(instance.icon_path)"
+				:src="iconSrc"
 				:tint-by="instance.id"
 				:alt="formatMessage(messages.instanceIcon)"
 				pad-transparent-corners
@@ -214,12 +251,18 @@ onMounted(() => {
 		<div
 			class="card-surface group flex cursor-pointer gap-3 rounded-xl border-0 bg-bg-raised p-4 transition-[filter,transform] hover:brightness-[--hover-brightness] focus-visible:brightness-[--hover-brightness] active:scale-95"
 			@click="seeInstance"
-			@mouseenter="checkProcess"
+			@mouseenter="
+				() => {
+					isHovered = true
+					checkProcess()
+				}
+			"
+			@mouseleave="isHovered = false"
 		>
 			<div class="relative flex items-center justify-center">
 				<Avatar
 					size="48px"
-					:src="getInstanceIconUrl(instance.icon_path)"
+					:src="iconSrc"
 					:tint-by="instance.id"
 					:alt="formatMessage(messages.instanceIcon)"
 					:class="`transition-all ${modLoading || installing ? `brightness-[0.25] scale-[0.85]` : `group-hover:brightness-75`}`"

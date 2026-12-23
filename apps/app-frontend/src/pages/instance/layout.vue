@@ -138,6 +138,8 @@ import SharedInstanceUpdateModal from '@/components/ui/shared-instances/SharedIn
 import { useAppEvent } from '@/composables/use-app-event'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import { handleSevereError } from '@/composables/use-error.js'
+import { useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import { useInstanceConsole } from '@/composables/useInstanceConsole'
 import { injectInstanceActions } from '@/features/instances/instance-actions/context'
 import { provideInstancePage } from '@/features/instances/instance-context'
@@ -385,7 +387,7 @@ useRootBreadcrumb({
 	label: () => instance.value?.name ?? formatMessage(commonMessages.loadingLabel),
 	visual: () => ({
 		type: 'image',
-		src: getInstanceIconUrl(instance.value?.icon_path),
+		src: icon.value,
 		alt: instance.value?.name,
 		tintBy: instance.value?.id ?? instanceId.value,
 	}),
@@ -958,7 +960,26 @@ useAppEvent('process', (event) => {
 	}
 })
 
-const icon = computed(() => getInstanceIconUrl(instance.value?.icon_path))
+const gifSettings = useGifIconSettings()
+const localGifIcon = computed(() => {
+	const path = instance.value?.icon_path
+	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
+})
+const staticHeaderGifPath = computed(() =>
+	!gifSettings.enableAnimatedGifIcons && localGifIcon.value ? localGifIcon.value : undefined,
+)
+const staticHeaderGifThumbnail = useImageThumbnail(
+	staticHeaderGifPath,
+	128,
+	() => instance.value?.modified ?? '',
+	true,
+)
+const icon = computed(() => {
+	if (localGifIcon.value && !gifSettings.enableAnimatedGifIcons) {
+		return staticHeaderGifThumbnail.value ?? getInstanceIconUrl(instance.value?.icon_path)
+	}
+	return getInstanceIconUrl(instance.value?.icon_path)
+})
 
 const timePlayed = computed(() => {
 	return instance.value

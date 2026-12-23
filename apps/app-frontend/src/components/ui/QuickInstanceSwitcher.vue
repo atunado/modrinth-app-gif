@@ -62,6 +62,7 @@ function isInstanceSelected(instanceId) {
 }
 
 const instanceOptions = ref()
+const hoveredInstanceId = ref(null)
 const { getInstanceOptions } = useInstanceMenu()
 const runningInstances = ref([])
 
@@ -360,6 +361,8 @@ function handleInstanceKeydown(event, instance) {
 					:to="instancePath(instance.id)"
 					:is-primary="(r) => isInstanceRoute(r, instance.id)"
 					:is-subpage="(r) => isInstanceBrowseRoute(r, instance.id)"
+					@mouseenter="hoveredInstanceId = instance.id"
+					@mouseleave="hoveredInstanceId = hoveredInstanceId === instance.id ? null : hoveredInstanceId"
 					@contextmenu.prevent.stop="(event) => openContextMenu(event, instance)"
 					@keydown="(event) => handleInstanceKeydown(event, instance)"
 				>
@@ -368,6 +371,7 @@ function handleInstanceKeydown(event, instance) {
 						:instance-id="instance.id"
 						:modified="instance.modified"
 						:selected="isInstanceSelected(instance.id)"
+						:hovered="hoveredInstanceId === instance.id"
 						:installing="instance.install_stage !== 'installed'"
 					/>
 					<div
