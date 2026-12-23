@@ -1,7 +1,6 @@
 <script setup>
 import { SpinnerIcon } from '@modrinth/assets'
 import {
-	Avatar,
 	ContextMenu,
 	contextMenuEventForElement,
 	defineMessages,
@@ -13,9 +12,10 @@ import {
 import { useQuery } from '@tanstack/vue-query'
 import dayjs from 'dayjs'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import NavButton from '@/components/ui/NavButton.vue'
+import QuickInstanceAvatar from '@/components/ui/QuickInstanceAvatar.vue'
 import { useAppEvent } from '@/composables/use-app-event'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import { handleSevereError } from '@/composables/use-error.js'
@@ -26,7 +26,7 @@ import {
 import { instanceListQueryOptions } from '@/features/instances/queries'
 import { useInstanceMenu } from '@/features/instances/use-instance-menu'
 import { useHiddenInstances } from '@/features/library/hidden-instances/use-hidden-instances'
-import { getInstanceIconUrl, kill, run } from '@/helpers/instance'
+import { kill, run } from '@/helpers/instance'
 import { get_all } from '@/helpers/process'
 import { showInstanceInFolder } from '@/helpers/utils'
 
@@ -37,6 +37,7 @@ const auth = injectAuth()
 const { updatePreferences } = injectUserPreferences()
 const appSettings = useAppSettings()
 const instancesQuery = useQuery(instanceListQueryOptions())
+const route = useRoute()
 const router = useRouter()
 
 function instancePath(instanceId) {
@@ -54,6 +55,10 @@ function isInstanceBrowseRoute(route, instanceId) {
 		(route.path.startsWith('/browse') || route.path.startsWith('/project')) &&
 		route.query.i === instanceId
 	)
+}
+
+function isInstanceSelected(instanceId) {
+	return isInstanceRoute(route, instanceId) || isInstanceBrowseRoute(route, instanceId)
 }
 
 const instanceOptions = ref()
@@ -358,12 +363,12 @@ function handleInstanceKeydown(event, instance) {
 					@contextmenu.prevent.stop="(event) => openContextMenu(event, instance)"
 					@keydown="(event) => handleInstanceKeydown(event, instance)"
 				>
-					<Avatar
-						:src="getInstanceIconUrl(instance.icon_path)"
-						size="28px"
-						:tint-by="instance.id"
-						:class="`transition-all ${instance.install_stage !== 'installed' ? `brightness-[0.25] scale-[0.85]` : `group-hover:brightness-75`}`"
-						pad-transparent-corners
+					<QuickInstanceAvatar
+						:icon-path="instance.icon_path"
+						:instance-id="instance.id"
+						:modified="instance.modified"
+						:selected="isInstanceSelected(instance.id)"
+						:installing="instance.install_stage !== 'installed'"
 					/>
 					<div
 						v-if="instance.install_stage !== 'installed'"

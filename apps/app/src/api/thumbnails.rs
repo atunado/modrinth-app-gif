@@ -18,6 +18,7 @@ pub async fn get_image_thumbnail<R: Runtime>(
     app: tauri::AppHandle<R>,
     path: PathBuf,
     size: u32,
+    static_frame: Option<bool>,
 ) -> Result<String> {
     let path = tokio::fs::canonicalize(path).await?;
     if !app.asset_protocol_scope().is_allowed(&path)
@@ -29,14 +30,16 @@ pub async fn get_image_thumbnail<R: Runtime>(
         )
         .into());
     }
-    let is_gif = tauri::async_runtime::spawn_blocking({
-        let path = path.clone();
-        move || is_gif_file(&path)
-    })
-    .await
-    .map_err(std::io::Error::other)?;
-    if is_gif {
-        return Ok(super::utils::tauri_convert_file_src(&path)?.to_string());
+    if static_frame != Some(true) {
+        let is_gif = tauri::async_runtime::spawn_blocking({
+            let path = path.clone();
+            move || is_gif_file(&path)
+        })
+        .await
+        .map_err(std::io::Error::other)?;
+        if is_gif {
+            return Ok(super::utils::tauri_convert_file_src(&path)?.to_string());
+        }
     }
     let cache = theseus::State::get()
         .await?

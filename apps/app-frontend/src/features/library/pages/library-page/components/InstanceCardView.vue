@@ -3,6 +3,7 @@ import { Avatar, truncatedTooltip } from '@modrinth/ui'
 import { computed, ref } from 'vue'
 
 import { useAppSettings } from '@/composables/use-app-settings.ts'
+import { useGifIconSettings } from '@/composables/use-gif-icon-settings'
 import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import type { LibraryInstance } from '@/features/library/library-instance'
 import { getInstanceIconUrl } from '@/helpers/instance'
@@ -19,6 +20,12 @@ const props = withDefaults(
 	},
 )
 
+const gifSettings = useGifIconSettings()
+const isHovered = ref(false)
+const localGifIcon = computed(() => {
+	const path = props.instance.icon_path
+	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
+})
 const localIcon = computed(() => {
 	const path = props.instance.icon_path
 	const lower = path?.toLowerCase()
@@ -33,9 +40,24 @@ const thumbnail = useImageThumbnail(
 	() => (compactMode.value ? 96 : 384),
 	() => ('modified' in props.instance ? String(props.instance.modified) : ''),
 )
-const iconSrc = computed(() =>
-	localIcon.value ? thumbnail.value : getInstanceIconUrl(props.instance.icon_path),
+const staticGifPath = computed(() =>
+	localGifIcon.value && gifSettings.libraryAnimateOnlyOnHover ? localGifIcon.value : undefined,
 )
+const staticGifThumbnail = useImageThumbnail(
+	staticGifPath,
+	() => (compactMode.value ? 96 : 384),
+	() => ('modified' in props.instance ? String(props.instance.modified) : ''),
+	true,
+)
+const iconSrc = computed(() => {
+	if (localGifIcon.value) {
+		if (gifSettings.libraryAnimateOnlyOnHover && !isHovered.value) {
+			return staticGifThumbnail.value ?? getInstanceIconUrl(props.instance.icon_path)
+		}
+		return getInstanceIconUrl(props.instance.icon_path)
+	}
+	return localIcon.value ? thumbnail.value : getInstanceIconUrl(props.instance.icon_path)
+})
 
 const nameRef = ref<HTMLElement | null>(null)
 const versionRef = ref<HTMLElement | null>(null)
@@ -44,6 +66,8 @@ const versionRef = ref<HTMLElement | null>(null)
 <template>
 	<div
 		class="card-surface relative flex w-full min-w-0 select-none overflow-clip text-left transition-[background-color,border-color,filter]"
+		@mouseenter="isHovered = true"
+		@mouseleave="isHovered = false"
 		:class="{
 			'flex-row items-center justify-start gap-2.5 rounded-xl p-2.5': compactMode,
 			'flex-col items-start justify-end gap-3 rounded-[20px] p-3': !compactMode,

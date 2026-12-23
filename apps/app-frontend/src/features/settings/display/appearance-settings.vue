@@ -5,6 +5,8 @@ import {
 	injectNotificationManager,
 	injectUserPreferences,
 	provideAppearanceSettings,
+	Toggle,
+	useVIntl,
 } from '@modrinth/ui'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { platform } from '@tauri-apps/plugin-os'
@@ -12,11 +14,36 @@ import { watchDebounced } from '@vueuse/core'
 import { computed, ref } from 'vue'
 
 import { useAppSettings } from '@/composables/use-app-settings.ts'
+import { useGifIconSettings } from '@/composables/use-gif-icon-settings'
 import { type ColorTheme, type DarkTheme, isDarkTheme, useTheme } from '@/composables/use-theme.ts'
 import { type AppSettings, appSettingsKeys, get, set } from '@/helpers/settings.ts'
 
 const theme = useTheme()
 const appSettings = useAppSettings()
+const gifSettings = useGifIconSettings()
+const { locale } = useVIntl()
+const isTurkish = computed(() => locale.value.toLowerCase().startsWith('tr'))
+const gifLabels = computed(() =>
+	isTurkish.value
+		? {
+				heading: 'Hareketli GIF ikonları',
+				sidebarTitle: 'Sol menüde yalnızca seçili ikonu oynat',
+				sidebarDescription:
+					'Sol menüdeki GIF ikonlarını yalnızca şu an seçili olan kurulum için oynatır.',
+				libraryTitle: 'Kütüphane kartlarında yalnızca üzerine gelince oynat',
+				libraryDescription:
+					'Kütüphane sayfasındaki GIF ikonlarını yalnızca fare ile üzerine gelindiğinde oynatır.',
+			}
+		: {
+				heading: 'Animated GIF icons',
+				sidebarTitle: 'Only animate selected sidebar icon',
+				sidebarDescription:
+					'Pause GIF icons in the left sidebar except for the currently selected instance.',
+				libraryTitle: 'Only animate library card icons on hover',
+				libraryDescription:
+					'Pause GIF icons on Library cards until you hover over them with your mouse.',
+			},
+)
 const auth = injectAuth()
 const { handleError } = injectNotificationManager()
 const { updatePreferences } = injectUserPreferences()
@@ -155,4 +182,44 @@ provideAppearanceSettings({
 
 <template>
 	<AppearanceSettingsLayout />
+	<section class="mt-8 border-0 border-t border-divider pt-6">
+		<h2 class="m-0 text-xl font-semibold text-contrast">
+			{{ gifLabels.heading }}
+		</h2>
+		<div class="mt-4 flex flex-col gap-6">
+			<div class="flex items-center justify-between gap-4">
+				<div>
+					<h3 id="gif-sidebar-selected-only-label" class="m-0 text-lg font-semibold text-contrast">
+						{{ gifLabels.sidebarTitle }}
+					</h3>
+					<p id="gif-sidebar-selected-only-description" class="m-0 mt-1">
+						{{ gifLabels.sidebarDescription }}
+					</p>
+				</div>
+				<Toggle
+					id="gif-sidebar-selected-only"
+					v-model="gifSettings.sidebarAnimateOnlySelected"
+					aria-labelledby="gif-sidebar-selected-only-label"
+					aria-describedby="gif-sidebar-selected-only-description"
+				/>
+			</div>
+
+			<div class="flex items-center justify-between gap-4">
+				<div>
+					<h3 id="gif-library-hover-only-label" class="m-0 text-lg font-semibold text-contrast">
+						{{ gifLabels.libraryTitle }}
+					</h3>
+					<p id="gif-library-hover-only-description" class="m-0 mt-1">
+						{{ gifLabels.libraryDescription }}
+					</p>
+				</div>
+				<Toggle
+					id="gif-library-hover-only"
+					v-model="gifSettings.libraryAnimateOnlyOnHover"
+					aria-labelledby="gif-library-hover-only-label"
+					aria-describedby="gif-library-hover-only-description"
+				/>
+			</div>
+		</div>
+	</section>
 </template>

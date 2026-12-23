@@ -143,7 +143,7 @@ try {
     $buildExitCode = $LASTEXITCODE
 } finally {
     Write-Host "==> Restoring version files so git branch stays clean..." -ForegroundColor Cyan
-    git checkout -- @versionFiles
+    git checkout -- @versionFiles Cargo.lock
 }
 
 if ($buildExitCode -ne 0) {
