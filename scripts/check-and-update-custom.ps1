@@ -86,34 +86,47 @@ function Compare-SemVer {
     return 0
 }
 
-function Show-TopMostYesNo {
+function Test-ModrinthForeground {
+    try {
+        Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class Win32Foreground {
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+}
+"@ -ErrorAction Stop
+    } catch {
+        # Already defined in this session
+    }
+    try {
+        $hwnd = [Win32Foreground]::GetForegroundWindow()
+        if ($hwnd -eq [IntPtr]::Zero) { return $false }
+        [uint32]$pidOut = 0
+        [void][Win32Foreground]::GetWindowThreadProcessId($hwnd, [ref]$pidOut)
+        if ($pidOut -eq 0) { return $false }
+        $proc = Get-Process -Id $pidOut -ErrorAction SilentlyContinue
+        return ($null -ne $proc -and $proc.ProcessName -eq "Modrinth App")
+    } catch {
+        return $false
+    }
+}
+
+function Show-UpdateYesNo {
     param(
         [Parameter(Mandatory = $true)][string]$Title,
         [Parameter(Mandatory = $true)][string]$Message
     )
     Add-Type -AssemblyName System.Windows.Forms
-    $owner = New-Object System.Windows.Forms.Form
-    $owner.TopMost = $true
-    $owner.ShowInTaskbar = $false
-    $owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
-    $owner.Opacity = 0
-    $owner.Width = 1
-    $owner.Height = 1
-    try {
-        $owner.Show()
-        $owner.Activate()
-        $result = [System.Windows.Forms.MessageBox]::Show(
-            $owner,
-            $Message,
-            $Title,
-            [System.Windows.Forms.MessageBoxButtons]::YesNo,
-            [System.Windows.Forms.MessageBoxIcon]::Information
-        )
-        return ($result -eq [System.Windows.Forms.DialogResult]::Yes)
-    } finally {
-        $owner.Close()
-        $owner.Dispose()
-    }
+    $result = [System.Windows.Forms.MessageBox]::Show(
+        $Message,
+        $Title,
+        [System.Windows.Forms.MessageBoxButtons]::YesNo,
+        [System.Windows.Forms.MessageBoxIcon]::Information
+    )
+    return ($result -eq [System.Windows.Forms.DialogResult]::Yes)
 }
 
 if ($RunBuild) {
@@ -173,7 +186,7 @@ if ($RunBuild) {
 
         $running = Get-Process -Name "Modrinth App" -ErrorAction SilentlyContinue
         if ($running) {
-            $shouldClose = Show-TopMostYesNo `
+            $shouldClose = Show-UpdateYesNo `
                 -Title "Modrinth App Açık" `
                 -Message "Yeni sürüm (v$builtVersion) başarıyla derlendi.`nKurulumun başlaması için açık olan Modrinth App kapatılsın mı?"
             if ($shouldClose) {
@@ -244,7 +257,11 @@ $promptMessage = @(
     "- Hayır: Şimdilik erteler."
 ) -join "`n"
 
-$accepted = Show-TopMostYesNo -Title $promptTitle -Message $promptMessage
+if (-not $ForcePrompt -and -not (Test-ModrinthForeground)) {
+    exit 0
+}
+
+$accepted = Show-UpdateYesNo -Title $promptTitle -Message $promptMessage
 if ($accepted) {
     Start-Process -FilePath "powershell.exe" -ArgumentList @(
         "-NoProfile",

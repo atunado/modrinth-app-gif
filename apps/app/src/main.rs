@@ -75,6 +75,50 @@ fn show_window(app: tauri::AppHandle) {
     } else {
         let _ = win.set_focus();
     }
+
+    #[cfg(target_os = "windows")]
+    spawn_custom_update_check();
+}
+
+#[cfg(target_os = "windows")]
+fn spawn_custom_update_check() {
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    static CUSTOM_UPDATE_CHECK_STARTED: AtomicBool = AtomicBool::new(false);
+
+    if CUSTOM_UPDATE_CHECK_STARTED.swap(true, Ordering::Relaxed) {
+        return;
+    }
+
+    let script = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/check-and-update-custom.ps1");
+    if !script.is_file() {
+        tracing::debug!(
+            script = %script.display(),
+            "Custom update check script not found; skipping"
+        );
+        return;
+    }
+
+    std::thread::spawn(move || {
+        let mut command = std::process::Command::new("powershell.exe");
+        command
+            .creation_flags(CREATE_NO_WINDOW)
+            .args([
+                "-NoProfile",
+                "-WindowStyle",
+                "Hidden",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+            ])
+            .arg(&script);
+
+        if let Err(error) = command.spawn() {
+            tracing::debug!(%error, "Failed to spawn custom update check");
+        }
+    });
 }
 
 #[tauri::command]
