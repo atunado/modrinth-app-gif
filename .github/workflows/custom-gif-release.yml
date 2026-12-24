@@ -1,0 +1,284 @@
+name: Custom GIF App Release
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      target_tag:
+        description: 'Optional upstream tag (e.g. v0.25.1). Defaults to latest stable v* tag.'
+        required: false
+        type: string
+      force_build:
+        description: 'Rebuild and overwrite release even if gif-<tag> already exists.'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: custom-gif-release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check upstream Modrinth release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should_build: ${{ steps.plan.outputs.should_build }}
+      upstream_tag: ${{ steps.plan.outputs.upstream_tag }}
+      version: ${{ steps.plan.outputs.version }}
+      release_tag: ${{ steps.plan.outputs.release_tag }}
+    steps:
+      - name: Check out custom/gif-icons
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: custom/gif-icons
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify custom updater config is initialized
+        run: |
+          if grep -q "REPLACE_WITH_" apps/app/tauri-custom-release.conf.json; then
+            echo "::error::apps/app/tauri-custom-release.conf.json still contains placeholders. Run scripts/configure-github-updater.ps1 locally and push."
+            exit 1
+          fi
+
+      - name: Check for new release and dry-run rebase
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TARGET_TAG: ${{ inputs.target_tag }}
+          INPUT_FORCE_BUILD: ${{ inputs.force_build }}
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/modrinth/code.git
+          git fetch --no-tags upstream main 'refs/tags/v*:refs/tags/v*'
+
+          if [ -n "${INPUT_TARGET_TAG}" ]; then
+            UPSTREAM_TAG="${INPUT_TARGET_TAG}"
+            if ! git rev-parse --verify "refs/tags/${UPSTREAM_TAG}" >/dev/null 2>&1; then
+              echo "::error::Requested tag '${UPSTREAM_TAG}' does not exist on upstream."
+              exit 1
+            fi
+          else
+            UPSTREAM_TAG="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)"
+          fi
+
+          if [ -z "${UPSTREAM_TAG}" ]; then
+            echo "::error::No stable upstream v* tag found."
+            exit 1
+          fi
+
+          VERSION="${UPSTREAM_TAG#v}"
+          RELEASE_TAG="gif-${UPSTREAM_TAG}"
+
+          echo "upstream_tag=${UPSTREAM_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+
+          if [ "${INPUT_FORCE_BUILD}" != "true" ] && gh api "repos/${{ github.repository }}/releases/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+            echo "Release ${RELEASE_TAG} already exists. Nothing to do."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          UPSTREAM_BASE=""
+          for commit in $(git rev-list --first-parent HEAD); do
+            if git merge-base --is-ancestor "${commit}" upstream/main 2>/dev/null || git tag --points-at "${commit}" --list 'v*' | grep -q .; then
+              UPSTREAM_BASE="${commit}"
+              break
+            fi
+          done
+
+          if [ -z "${UPSTREAM_BASE}" ]; then
+            echo "::error::Could not determine upstream base commit for custom/gif-icons."
+            exit 1
+          fi
+
+          echo "Dry-run rebase onto refs/tags/${UPSTREAM_TAG} from base ${UPSTREAM_BASE}..."
+          if ! git -c user.name="Custom GIF Bot" -c user.email="bot@users.noreply.github.com" rebase --onto "refs/tags/${UPSTREAM_TAG}" "${UPSTREAM_BASE}" HEAD; then
+            echo "::error::Merge conflict while rebasing custom/gif-icons onto ${UPSTREAM_TAG}. Resolve locally and push."
+            git rebase --abort || true
+            exit 1
+          fi
+
+          echo "Rebase dry-run succeeded. Proceeding to Windows build."
+          echo "should_build=true" >> "$GITHUB_OUTPUT"
+
+  build-and-release:
+    name: Build, sign, and publish Windows release
+    needs: check
+    if: needs.check.outputs.should_build == 'true'
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: write
+    env:
+      TURBO_TELEMETRY_DISABLED: 1
+      UPSTREAM_TAG: ${{ needs.check.outputs.upstream_tag }}
+      VERSION: ${{ needs.check.outputs.version }}
+      RELEASE_TAG: ${{ needs.check.outputs.release_tag }}
+      FORCE_BUILD: ${{ inputs.force_build }}
+    steps:
+      - name: Check out custom/gif-icons
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: custom/gif-icons
+          fetch-depth: 0
+
+      - name: Verify signing secret is configured
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        run: |
+          if [ "${HAS_KEY}" != "true" ]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY secret is missing in the 'release' environment."
+            exit 1
+          fi
+
+      - name: Rebase custom/gif-icons onto upstream tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/modrinth/code.git
+          git fetch --no-tags upstream main 'refs/tags/v*:refs/tags/v*'
+
+          UPSTREAM_BASE=""
+          for commit in $(git rev-list --first-parent HEAD); do
+            if git merge-base --is-ancestor "${commit}" upstream/main 2>/dev/null || git tag --points-at "${commit}" --list 'v*' | grep -q .; then
+              UPSTREAM_BASE="${commit}"
+              break
+            fi
+          done
+
+          if [ -z "${UPSTREAM_BASE}" ]; then
+            echo "::error::Could not determine upstream base commit."
+            exit 1
+          fi
+
+          git -c user.name="Custom GIF Bot" -c user.email="bot@users.noreply.github.com" rebase --onto "refs/tags/${UPSTREAM_TAG}" "${UPSTREAM_BASE}" HEAD
+
+      - name: Setup Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          rustflags: ''
+          build-warnings: ''
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Setup Java 17
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set temporary app version and prod env
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          $ver = $env:VERSION
+
+          foreach ($rel in @('apps/app/Cargo.toml', 'packages/app-lib/Cargo.toml')) {
+            $content = [System.IO.File]::ReadAllText($rel)
+            $updated = ([regex]'(?m)^version\s*=\s*"1\.0\.0-local"').Replace($content, "version = `"$ver`"", 1)
+            if ($updated -eq $content) { throw "Version marker not found in $rel" }
+            [System.IO.File]::WriteAllText($rel, $updated, $utf8NoBom)
+          }
+
+          $pkgPath = 'apps/app-frontend/package.json'
+          $pkg = [System.IO.File]::ReadAllText($pkgPath)
+          $pkgUpdated = ([regex]'(?m)^(\s*)"version"\s*:\s*"1\.0\.0-local"').Replace($pkg, "`${1}`"version`": `"$ver`"", 1)
+          if ($pkgUpdated -eq $pkg) { throw "Version marker not found in $pkgPath" }
+          [System.IO.File]::WriteAllText($pkgPath, $pkgUpdated, $utf8NoBom)
+
+          Copy-Item 'packages/app-lib/.env.prod' 'packages/app-lib/.env' -Force
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and sign Windows x64 installer and updater bundle
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: pnpm --filter=@modrinth/app run tauri build --config tauri-custom-release.conf.json --bundles "nsis,updater" -- --profile release-with-thin-lto
+
+      - name: Prepare release assets and latest.json
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = $env:VERSION
+          $releaseTag = $env:RELEASE_TAG
+          $bundleDir = 'target\release-with-thin-lto\bundle\nsis'
+          $outDir = 'release-assets'
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+
+          $exe = Join-Path $bundleDir "Modrinth App_${ver}_x64-setup.exe"
+          $zip = Join-Path $bundleDir "Modrinth App_${ver}_x64-setup.nsis.zip"
+          $sig = Join-Path $bundleDir "Modrinth App_${ver}_x64-setup.nsis.zip.sig"
+
+          foreach ($f in @($exe, $zip, $sig)) {
+            if (-not (Test-Path $f)) { throw "Missing expected artifact: $f" }
+          }
+
+          $exeOut = "Modrinth-App_${ver}_x64-setup.exe"
+          $zipOut = "Modrinth-App_${ver}_x64-setup.nsis.zip"
+          $sigOut = "Modrinth-App_${ver}_x64-setup.nsis.zip.sig"
+
+          Copy-Item $exe (Join-Path $outDir $exeOut) -Force
+          Copy-Item $zip (Join-Path $outDir $zipOut) -Force
+          Copy-Item $sig (Join-Path $outDir $sigOut) -Force
+
+          $signature = (Get-Content -Path $sig -Raw -Encoding UTF8).Trim()
+          $manifest = [ordered]@{
+            version   = $ver
+            notes     = "Custom GIF Icons build based on Modrinth App $env:UPSTREAM_TAG."
+            pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            platforms = [ordered]@{
+              'windows-x86_64' = [ordered]@{
+                signature = $signature
+                url       = "https://github.com/${{ github.repository }}/releases/download/${releaseTag}/${zipOut}"
+              }
+            }
+          }
+
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText((Join-Path $outDir 'latest.json'), ($manifest | ConvertTo-Json -Depth 5), $utf8NoBom)
+
+      - name: Restore temporary version files and push rebased branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git checkout -- apps/app/Cargo.toml packages/app-lib/Cargo.toml apps/app-frontend/package.json Cargo.lock
+          git push --force-with-lease origin HEAD:custom/gif-icons
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${FORCE_BUILD}" = "true" ] && gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release delete "${RELEASE_TAG}" --yes --cleanup-tag
+          fi
+          gh release create "${RELEASE_TAG}" \
+            "release-assets/Modrinth-App_${VERSION}_x64-setup.exe" \
+            "release-assets/Modrinth-App_${VERSION}_x64-setup.nsis.zip" \
+            "release-assets/Modrinth-App_${VERSION}_x64-setup.nsis.zip.sig" \
+            "release-assets/latest.json" \
+            --title "Modrinth App (GIF Icons) ${UPSTREAM_TAG}" \
+            --notes "Custom GIF Icons build based on upstream Modrinth App ${UPSTREAM_TAG}." \
+            --latest \
+            --target custom/gif-icons

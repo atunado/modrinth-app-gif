@@ -76,11 +76,11 @@ fn show_window(app: tauri::AppHandle) {
         let _ = win.set_focus();
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(all(target_os = "windows", not(feature = "updater")))]
     spawn_custom_update_check();
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(all(target_os = "windows", not(feature = "updater")))]
 fn spawn_custom_update_check() {
     use std::os::windows::process::CommandExt;
 
