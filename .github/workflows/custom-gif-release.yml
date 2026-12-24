@@ -217,6 +217,8 @@ jobs:
 
       - name: Prepare release assets and latest.json
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
           $ver = $env:VERSION
@@ -241,10 +243,23 @@ jobs:
           Copy-Item $zip (Join-Path $outDir $zipOut) -Force
           Copy-Item $sig (Join-Path $outDir $sigOut) -Force
 
+          $releaseNotes = "Custom GIF Icons build based on upstream Modrinth App $env:UPSTREAM_TAG."
+          try {
+            $upstreamNotes = (gh api "repos/modrinth/code/releases/tags/$env:UPSTREAM_TAG" --jq '.body // ""') | Out-String
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($upstreamNotes)) {
+              $releaseNotes = "$releaseNotes`n`n---`n`n$($upstreamNotes.Trim())"
+            }
+          } catch {
+            Write-Warning "Could not fetch upstream release notes for $env:UPSTREAM_TAG."
+          }
+
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText((Join-Path $outDir 'release-notes.md'), $releaseNotes, $utf8NoBom)
+
           $signature = (Get-Content -Path $sig -Raw -Encoding UTF8).Trim()
           $manifest = [ordered]@{
             version   = $ver
-            notes     = "Custom GIF Icons build based on Modrinth App $env:UPSTREAM_TAG."
+            notes     = $releaseNotes
             pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
             platforms = [ordered]@{
               'windows-x86_64' = [ordered]@{
@@ -254,7 +269,6 @@ jobs:
             }
           }
 
-          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           [System.IO.File]::WriteAllText((Join-Path $outDir 'latest.json'), ($manifest | ConvertTo-Json -Depth 5), $utf8NoBom)
 
       - name: Restore temporary version files and push rebased branch
@@ -280,6 +294,6 @@ jobs:
             "release-assets/Modrinth-App_${VERSION}_x64-setup.nsis.zip.sig" \
             "release-assets/latest.json" \
             --title "Modrinth App (GIF Icons) ${UPSTREAM_TAG}" \
-            --notes "Custom GIF Icons build based on upstream Modrinth App ${UPSTREAM_TAG}." \
+            --notes-file "release-assets/release-notes.md" \
             --latest \
             --target custom/gif-icons
