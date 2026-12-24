@@ -100,7 +100,7 @@ jobs:
           fi
 
           echo "Dry-run rebase onto refs/tags/${UPSTREAM_TAG} from base ${UPSTREAM_BASE}..."
-          if ! git -c user.name="Custom GIF Bot" -c user.email="bot@users.noreply.github.com" rebase --onto "refs/tags/${UPSTREAM_TAG}" "${UPSTREAM_BASE}" HEAD; then
+          if ! git -c user.name="atunado" -c user.email="144226085+atunado@users.noreply.github.com" rebase --onto "refs/tags/${UPSTREAM_TAG}" "${UPSTREAM_BASE}" HEAD; then
             echo "::error::Merge conflict while rebasing custom/gif-icons onto ${UPSTREAM_TAG}. Resolve locally and push."
             git rebase --abort || true
             exit 1
@@ -160,7 +160,7 @@ jobs:
             exit 1
           fi
 
-          git -c user.name="Custom GIF Bot" -c user.email="bot@users.noreply.github.com" rebase --onto "refs/tags/${UPSTREAM_TAG}" "${UPSTREAM_BASE}" HEAD
+          git -c user.name="atunado" -c user.email="144226085+atunado@users.noreply.github.com" rebase --onto "refs/tags/${UPSTREAM_TAG}" "${UPSTREAM_BASE}" HEAD
 
       - name: Setup Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
