@@ -213,7 +213,7 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm --filter=@modrinth/app run tauri build --config tauri-custom-release.conf.json --bundles "nsis,updater" -- --profile release-with-thin-lto
+        run: pnpm --filter=@modrinth/app run tauri build --config tauri-custom-release.conf.json --bundles "nsis,updater" '--' --profile release-with-thin-lto
 
       - name: Prepare release assets and latest.json
         shell: pwsh
