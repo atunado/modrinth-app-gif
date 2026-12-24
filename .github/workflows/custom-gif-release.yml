@@ -270,10 +270,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [ "${FORCE_BUILD}" = "true" ] && gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
-            gh release delete "${RELEASE_TAG}" --yes --cleanup-tag
+          if [ "${FORCE_BUILD}" = "true" ] && gh release view "${RELEASE_TAG}" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release delete "${RELEASE_TAG}" -R "${{ github.repository }}" --yes --cleanup-tag
           fi
           gh release create "${RELEASE_TAG}" \
+            -R "${{ github.repository }}" \
             "release-assets/Modrinth-App_${VERSION}_x64-setup.exe" \
             "release-assets/Modrinth-App_${VERSION}_x64-setup.nsis.zip" \
             "release-assets/Modrinth-App_${VERSION}_x64-setup.nsis.zip.sig" \
