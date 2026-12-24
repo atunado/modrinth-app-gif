@@ -1,24 +1,31 @@
 {
-	"bundle": {
-		"createUpdaterArtifacts": "v1Compatible"
-	},
-	"build": {
-		"features": ["updater"]
-	},
-	"app": {
-		"security": {
-			"capabilities": ["ads", "core", "plugins", "updater"]
-		}
-	},
-	"plugins": {
-		"updater": {
-			"pubkey": "REPLACE_WITH_YOUR_TAURI_PUBLIC_KEY",
-			"endpoints": [
-				"https://github.com/REPLACE_WITH_OWNER/REPLACE_WITH_REPO/releases/latest/download/latest.json"
-			],
-			"windows": {
-				"installMode": "quiet"
-			}
-		}
-	}
+    "bundle":  {
+                   "createUpdaterArtifacts":  "v1Compatible"
+               },
+    "build":  {
+                  "features":  [
+                                   "updater"
+                               ]
+              },
+    "app":  {
+                "security":  {
+                                 "capabilities":  [
+                                                      "ads",
+                                                      "core",
+                                                      "plugins",
+                                                      "updater"
+                                                  ]
+                             }
+            },
+    "plugins":  {
+                    "updater":  {
+                                    "pubkey":  "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg1QjE0N0ZENEU0QkE4MTIKUldRU3FFdE8vVWV4aFJjR1FhQ3ViVXgrMmxWR296T2tybWlvaVFyc292bXQzN0ZIak5Oa2E1VjkK",
+                                    "endpoints":  [
+                                                      "https://github.com/atunado/modrinth-app-gif/releases/latest/download/latest.json"
+                                                  ],
+                                    "windows":  {
+                                                    "installMode":  "quiet"
+                                                }
+                                }
+                }
 }
