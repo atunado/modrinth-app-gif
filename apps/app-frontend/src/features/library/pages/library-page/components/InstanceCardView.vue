@@ -3,7 +3,12 @@ import { Avatar, truncatedTooltip } from '@modrinth/ui'
 import { computed, ref } from 'vue'
 
 import { useAppSettings } from '@/composables/use-app-settings.ts'
-import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import {
+	createGifSlotId,
+	useCanAnimateGifIcons,
+	useGifIconSettings,
+	withGifSlot,
+} from '@/composables/use-gif-icon-settings'
 import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import type { LibraryInstance } from '@/features/library/library-instance'
 import { getInstanceIconUrl } from '@/helpers/instance'
@@ -22,6 +27,7 @@ const props = withDefaults(
 
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
+const gifSlotId = createGifSlotId()
 const isHovered = ref(false)
 const localGifIcon = computed(() => {
 	const path = props.instance.icon_path
@@ -62,10 +68,8 @@ const shouldAnimateGif = computed(
 )
 const iconSrc = computed(() => {
 	if (localGifIcon.value) {
-		if (!shouldAnimateGif.value) {
-			return staticGifThumbnail.value ?? getInstanceIconUrl(props.instance.icon_path)
-		}
-		return getInstanceIconUrl(props.instance.icon_path)
+		const animatedUrl = withGifSlot(getInstanceIconUrl(props.instance.icon_path), gifSlotId)
+		return shouldAnimateGif.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return localIcon.value ? thumbnail.value : getInstanceIconUrl(props.instance.icon_path)
 })

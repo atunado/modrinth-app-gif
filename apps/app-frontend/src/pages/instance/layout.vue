@@ -138,7 +138,12 @@ import SharedInstanceUpdateModal from '@/components/ui/shared-instances/SharedIn
 import { useAppEvent } from '@/composables/use-app-event'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import { handleSevereError } from '@/composables/use-error.js'
-import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import {
+	createGifSlotId,
+	useCanAnimateGifIcons,
+	useGifIconSettings,
+	withGifSlot,
+} from '@/composables/use-gif-icon-settings'
 import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import { useInstanceConsole } from '@/composables/useInstanceConsole'
 import { injectInstanceActions } from '@/features/instances/instance-actions/context'
@@ -962,6 +967,7 @@ useAppEvent('process', (event) => {
 
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
+const gifSlotId = createGifSlotId()
 const localGifIcon = computed(() => {
 	const path = instance.value?.icon_path
 	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
@@ -978,8 +984,9 @@ const staticHeaderGifThumbnail = useImageThumbnail(
 	true,
 )
 const icon = computed(() => {
-	if (localGifIcon.value && !canAnimateGifIcons.value) {
-		return staticHeaderGifThumbnail.value ?? getInstanceIconUrl(instance.value?.icon_path)
+	if (localGifIcon.value) {
+		const animatedUrl = withGifSlot(getInstanceIconUrl(instance.value?.icon_path), gifSlotId)
+		return canAnimateGifIcons.value ? animatedUrl : (staticHeaderGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(instance.value?.icon_path)
 })

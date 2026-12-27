@@ -3,7 +3,12 @@ import { GameIcon, LeftArrowIcon } from '@modrinth/assets'
 import { Avatar, ButtonLink, defineMessages, FormattedTag, useVIntl } from '@modrinth/ui'
 import { computed } from 'vue'
 
-import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import {
+	createGifSlotId,
+	useCanAnimateGifIcons,
+	useGifIconSettings,
+	withGifSlot,
+} from '@/composables/use-gif-icon-settings'
 import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import { getInstanceIconUrl } from '@/helpers/instance'
 
@@ -34,6 +39,7 @@ const props = withDefaults(
 
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
+const gifSlotId = createGifSlotId()
 const localGifIcon = computed(() => {
 	const path = props.instance.icon_path
 	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
@@ -45,8 +51,9 @@ const staticGifPath = computed(() =>
 )
 const staticGifThumbnail = useImageThumbnail(staticGifPath, 96, '', true)
 const iconSrc = computed(() => {
-	if (localGifIcon.value && !canAnimateGifIcons.value) {
-		return staticGifThumbnail.value ?? getInstanceIconUrl(props.instance.icon_path)
+	if (localGifIcon.value) {
+		const animatedUrl = withGifSlot(getInstanceIconUrl(props.instance.icon_path), gifSlotId)
+		return canAnimateGifIcons.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(props.instance.icon_path)
 })

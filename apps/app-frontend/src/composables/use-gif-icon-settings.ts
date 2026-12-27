@@ -145,3 +145,16 @@ export function useGifIconSettings() {
 export function useCanAnimateGifIcons() {
 	return canAnimateGifIcons
 }
+
+let nextGifSlotId = 0
+
+export function createGifSlotId(): number {
+	nextGifSlotId += 1
+	return nextGifSlotId
+}
+
+export function withGifSlot(url: string | null, slotId: number): string | null {
+	if (!url) return url
+	const separator = url.includes('?') ? '&' : '?'
+	return `${url}${separator}gifSlot=${slotId}`
+}

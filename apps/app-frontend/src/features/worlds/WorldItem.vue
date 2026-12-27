@@ -46,7 +46,12 @@ import type { Component } from 'vue'
 import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
-import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import {
+	createGifSlotId,
+	useCanAnimateGifIcons,
+	useGifIconSettings,
+	withGifSlot,
+} from '@/composables/use-gif-icon-settings'
 import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import { getInstanceIconUrl } from '@/helpers/instance'
 import { copyToClipboard, createInstanceShortcut } from '@/helpers/utils'
@@ -137,6 +142,7 @@ const props = withDefaults(
 
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
+const gifSlotId = createGifSlotId()
 const isHovered = ref(false)
 const localGifInstanceIcon = computed(() => {
 	const path = props.instanceIcon
@@ -153,8 +159,11 @@ const shouldAnimateInstanceGif = computed(
 	() => gifSettings.enableAnimatedGifIcons && (canAnimateGifIcons.value || isHovered.value),
 )
 const resolvedInstanceIcon = computed(() => {
-	if (localGifInstanceIcon.value && !shouldAnimateInstanceGif.value) {
-		return staticGifInstanceIconThumbnail.value ?? getInstanceIconUrl(props.instanceIcon)
+	if (localGifInstanceIcon.value) {
+		const animatedUrl = withGifSlot(getInstanceIconUrl(props.instanceIcon), gifSlotId)
+		return shouldAnimateInstanceGif.value
+			? animatedUrl
+			: (staticGifInstanceIconThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(props.instanceIcon)
 })

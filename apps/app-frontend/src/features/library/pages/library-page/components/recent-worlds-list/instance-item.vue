@@ -30,7 +30,12 @@ import { useRouter } from 'vue-router'
 
 import { useAppEvent } from '@/composables/use-app-event'
 import { handleSevereError } from '@/composables/use-error.js'
-import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import {
+	createGifSlotId,
+	useCanAnimateGifIcons,
+	useGifIconSettings,
+	withGifSlot,
+} from '@/composables/use-gif-icon-settings'
 import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import type { InstanceCard } from '@/features/instances/use-instance-actions'
 import { useInstanceMenu } from '@/features/instances/use-instance-menu'
@@ -88,6 +93,7 @@ const messages = defineMessages({
 const instanceIcon = computed(() => props.instance.icon_path)
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
+const gifSlotId = createGifSlotId()
 const isHovered = ref(false)
 const localGifIcon = computed(() => {
 	const path = instanceIcon.value
@@ -108,8 +114,9 @@ const shouldAnimateGif = computed(
 	() => gifSettings.enableAnimatedGifIcons && (canAnimateGifIcons.value || isHovered.value),
 )
 const instanceIconSrc = computed(() => {
-	if (localGifIcon.value && !shouldAnimateGif.value) {
-		return staticGifThumbnail.value ?? getInstanceIconUrl(instanceIcon.value)
+	if (localGifIcon.value) {
+		const animatedUrl = withGifSlot(getInstanceIconUrl(instanceIcon.value), gifSlotId)
+		return shouldAnimateGif.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(instanceIcon.value)
 })

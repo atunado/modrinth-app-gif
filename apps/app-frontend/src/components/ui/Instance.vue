@@ -21,7 +21,12 @@ import { useRouter } from 'vue-router'
 
 import { useAppEvent } from '@/composables/use-app-event'
 import { handleSevereError } from '@/composables/use-error.js'
-import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import {
+	createGifSlotId,
+	useCanAnimateGifIcons,
+	useGifIconSettings,
+	withGifSlot,
+} from '@/composables/use-gif-icon-settings'
 import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import { install_existing_instance, install_pack_to_existing_instance } from '@/helpers/install'
 import { getInstanceIconUrl, kill, run } from '@/helpers/instance'
@@ -62,6 +67,7 @@ const props = defineProps({
 const playing = ref(false)
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
+const gifSlotId = createGifSlotId()
 const isHovered = ref(false)
 const localGifIcon = computed(() => {
 	const path = props.instance.icon_path
@@ -87,8 +93,9 @@ const shouldAnimateGif = computed(
 		(isHovered.value || (canAnimateGifIcons.value && !gifSettings.libraryAnimateOnlyOnHover)),
 )
 const iconSrc = computed(() => {
-	if (localGifIcon.value && !shouldAnimateGif.value) {
-		return staticGifThumbnail.value ?? getInstanceIconUrl(props.instance.icon_path)
+	if (localGifIcon.value) {
+		const animatedUrl = withGifSlot(getInstanceIconUrl(props.instance.icon_path), gifSlotId)
+		return shouldAnimateGif.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(props.instance.icon_path)
 })
