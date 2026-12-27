@@ -88,16 +88,12 @@ const messages = defineMessages({
 const instanceIcon = computed(() => props.instance.icon_path)
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
-const isHovered = ref(false)
 const localGifIcon = computed(() => {
 	const path = instanceIcon.value
 	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
 })
 const staticGifPath = computed(() =>
-	localGifIcon.value &&
-	(!gifSettings.enableAnimatedGifIcons ||
-		gifSettings.pauseWhenUnfocused ||
-		gifSettings.libraryAnimateOnlyOnHover)
+	localGifIcon.value && (!gifSettings.enableAnimatedGifIcons || gifSettings.pauseWhenUnfocused)
 		? localGifIcon.value
 		: undefined,
 )
@@ -107,13 +103,8 @@ const staticGifThumbnail = useImageThumbnail(
 	() => props.instance.modified ?? '',
 	true,
 )
-const shouldAnimateGif = computed(
-	() =>
-		canAnimateGifIcons.value &&
-		(!gifSettings.libraryAnimateOnlyOnHover || isHovered.value),
-)
 const instanceIconSrc = computed(() => {
-	if (localGifIcon.value && !shouldAnimateGif.value) {
+	if (localGifIcon.value && !canAnimateGifIcons.value) {
 		return staticGifThumbnail.value ?? getInstanceIconUrl(instanceIcon.value)
 	}
 	return getInstanceIconUrl(instanceIcon.value)
@@ -237,8 +228,6 @@ function handleKeydown(event: KeyboardEvent) {
 			<div
 				class="card-surface clickable-card grid grid-cols-[auto_minmax(0,3fr)_minmax(0,4fr)_auto] items-center gap-2 rounded-[20px] smart-clickable:highlight-on-hover transition-[filter] ease-out [--hover-brightness:1.1] min-h-20 p-3"
 				:class="{ 'border-dashed bg-surface-2': newlyAdded }"
-				@mouseenter="isHovered = true"
-				@mouseleave="isHovered = false"
 			>
 				<Avatar
 					:src="instanceIconSrc"
