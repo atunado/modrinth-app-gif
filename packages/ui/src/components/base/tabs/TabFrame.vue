@@ -140,24 +140,48 @@ function readTabsSignature() {
 }
 
 let resizeObserver: ResizeObserver | undefined
+let isMounted = false
+let initialFrameId: number | undefined
+
+function observeElements() {
+	if (!resizeObserver || !container.value) return
+	resizeObserver.disconnect()
+	resizeObserver.observe(container.value)
+	for (const tab of tabElements()) {
+		resizeObserver.observe(tab)
+	}
+}
 
 onMounted(() => {
+	isMounted = true
 	tabsSignature = readTabsSignature()
 	positionSlider(false)
 	const view = ownerWindow()
 	if (!container.value || !view) return
 	resizeObserver = new view.ResizeObserver(() => positionSlider(false))
-	resizeObserver.observe(container.value)
+	observeElements()
+	initialFrameId = view.requestAnimationFrame(() => {
+		if (isMounted) positionSlider(false)
+	})
+	void container.value.ownerDocument.fonts?.ready.then(() => {
+		if (isMounted) positionSlider(false)
+	})
 })
 
 onUpdated(() => {
 	const signature = readTabsSignature()
 	if (signature === tabsSignature) return
 	tabsSignature = signature
+	observeElements()
 	positionSlider(false)
 })
 
 onUnmounted(() => {
+	isMounted = false
+	if (initialFrameId !== undefined) {
+		ownerWindow()?.cancelAnimationFrame(initialFrameId)
+		initialFrameId = undefined
+	}
 	resizeObserver?.disconnect()
 	clearTimeout(slideEndTimeout)
 })
@@ -174,7 +198,7 @@ watch(
 <template>
 	<div
 		ref="container"
-		class="tab-frame relative min-w-0 items-center overflow-x-auto border border-surface-5"
+		class="tab-frame relative min-w-0 items-center overflow-x-auto overflow-y-hidden border border-surface-5"
 		:class="[
 			containerSizeClasses[size],
 			layoutClass,
@@ -196,6 +220,11 @@ watch(
 <style>
 .tab-frame {
 	--tab-frame-color: var(--color-brand);
+	scrollbar-width: none;
+}
+
+.tab-frame::-webkit-scrollbar {
+	display: none;
 }
 
 .tab-frame[data-color='green'] {
