@@ -32,7 +32,7 @@ const gifLabels = computed(() =>
 					'Kapatıldığında tüm GIF ikonları standart Modrinth App gibi ilk karede sabit durur. Dosyalarınız silinmez.',
 				pauseUnfocusedTitle: "Uygulama arka plandayken GIF'leri durdur",
 				pauseUnfocusedDescription:
-					'Modrinth App ön planda değilken (ör. oyun oynarken veya başka pencereye geçtiğinde) tüm GIF ikonlarını ilk karede duraklatır.',
+					'Modrinth App ön planda değilken (ör. oyun oynarken) GIF ikonlarını ilk karede duraklatır; fare ile üzerine geldiğin ikonlar yine oynar.',
 				sidebarTitle: 'Sol menüde yalnızca seçili ikonu oynat',
 				sidebarDescription:
 					'Sol menüdeki GIF ikonlarını yalnızca şu an seçili olan kurulum için oynatır.',
@@ -50,7 +50,7 @@ const gifLabels = computed(() =>
 					'Turn off to freeze all GIF icons on their first frame like standard Modrinth App. Your GIF files are kept.',
 				pauseUnfocusedTitle: 'Pause GIF icons when app is unfocused',
 				pauseUnfocusedDescription:
-					'Pause all GIF icons on their first frame whenever Modrinth App is not in the foreground (for example while gaming).',
+					'Pause GIF icons on their first frame whenever Modrinth App is not in the foreground; hovering over an icon still plays it.',
 				sidebarTitle: 'Only animate selected sidebar icon',
 				sidebarDescription:
 					'Pause GIF icons in the left sidebar except for the currently selected instance.',

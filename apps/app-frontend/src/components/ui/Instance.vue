@@ -83,8 +83,8 @@ const staticGifThumbnail = useImageThumbnail(
 )
 const shouldAnimateGif = computed(
 	() =>
-		canAnimateGifIcons.value &&
-		(!gifSettings.libraryAnimateOnlyOnHover || isHovered.value),
+		gifSettings.enableAnimatedGifIcons &&
+		(isHovered.value || (canAnimateGifIcons.value && !gifSettings.libraryAnimateOnlyOnHover)),
 )
 const iconSrc = computed(() => {
 	if (localGifIcon.value && !shouldAnimateGif.value) {

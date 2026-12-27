@@ -43,7 +43,7 @@ import { getPingLevel } from '@modrinth/utils/utils'
 import { autoToHTML } from '@sfirew/minecraft-motd-parser'
 import dayjs from 'dayjs'
 import type { Component } from 'vue'
-import { computed, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
@@ -137,6 +137,7 @@ const props = withDefaults(
 
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
+const isHovered = ref(false)
 const localGifInstanceIcon = computed(() => {
 	const path = props.instanceIcon
 	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
@@ -148,8 +149,11 @@ const staticGifInstanceIconPath = computed(() =>
 		: undefined,
 )
 const staticGifInstanceIconThumbnail = useImageThumbnail(staticGifInstanceIconPath, 64, '', true)
+const shouldAnimateInstanceGif = computed(
+	() => gifSettings.enableAnimatedGifIcons && (canAnimateGifIcons.value || isHovered.value),
+)
 const resolvedInstanceIcon = computed(() => {
-	if (localGifInstanceIcon.value && !canAnimateGifIcons.value) {
+	if (localGifInstanceIcon.value && !shouldAnimateInstanceGif.value) {
 		return staticGifInstanceIconThumbnail.value ?? getInstanceIconUrl(props.instanceIcon)
 	}
 	return getInstanceIconUrl(props.instanceIcon)
@@ -476,7 +480,11 @@ function openContextMenu(event: MouseEvent) {
 }
 </script>
 <template>
-	<div @contextmenu.prevent.stop="openContextMenu">
+	<div
+		@contextmenu.prevent.stop="openContextMenu"
+		@mouseenter="isHovered = true"
+		@mouseleave="isHovered = false"
+	>
 		<SmartClickable class="[--active-scale:0.985]">
 			<template v-if="instanceId" #clickable>
 				<router-link

@@ -88,6 +88,7 @@ const messages = defineMessages({
 const instanceIcon = computed(() => props.instance.icon_path)
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
+const isHovered = ref(false)
 const localGifIcon = computed(() => {
 	const path = instanceIcon.value
 	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
@@ -103,8 +104,11 @@ const staticGifThumbnail = useImageThumbnail(
 	() => props.instance.modified ?? '',
 	true,
 )
+const shouldAnimateGif = computed(
+	() => gifSettings.enableAnimatedGifIcons && (canAnimateGifIcons.value || isHovered.value),
+)
 const instanceIconSrc = computed(() => {
-	if (localGifIcon.value && !canAnimateGifIcons.value) {
+	if (localGifIcon.value && !shouldAnimateGif.value) {
 		return staticGifThumbnail.value ?? getInstanceIconUrl(instanceIcon.value)
 	}
 	return getInstanceIconUrl(instanceIcon.value)
@@ -217,7 +221,12 @@ function handleKeydown(event: KeyboardEvent) {
 }
 </script>
 <template>
-	<div @contextmenu.prevent.stop="openContextMenu" @keydown.capture="handleKeydown">
+	<div
+		@contextmenu.prevent.stop="openContextMenu"
+		@keydown.capture="handleKeydown"
+		@mouseenter="isHovered = true"
+		@mouseleave="isHovered = false"
+	>
 		<SmartClickable class="[--active-scale:0.99]">
 			<template v-if="!installing" #clickable>
 				<router-link

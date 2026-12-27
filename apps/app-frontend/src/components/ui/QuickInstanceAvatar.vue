@@ -49,13 +49,16 @@ const staticGifThumbnail = useImageThumbnail(
 	true,
 )
 
-const shouldAnimate = computed(
-	() =>
-		canAnimateGifIcons.value &&
-		(!gifSettings.sidebarAnimateOnlySelected ||
-			props.selected ||
-			(gifSettings.sidebarAnimateOnHover && props.hovered)),
-)
+const shouldAnimate = computed(() => {
+	if (!gifSettings.enableAnimatedGifIcons) return false
+	if (
+		props.hovered &&
+		(!gifSettings.sidebarAnimateOnlySelected || gifSettings.sidebarAnimateOnHover)
+	) {
+		return true
+	}
+	return canAnimateGifIcons.value && (!gifSettings.sidebarAnimateOnlySelected || props.selected)
+})
 
 const iconSrc = computed(() => {
 	if (localGifIcon.value && !shouldAnimate.value) {
