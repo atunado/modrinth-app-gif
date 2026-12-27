@@ -3,6 +3,7 @@ import { Avatar } from '@modrinth/ui'
 import { computed } from 'vue'
 
 import {
+	ACTIVE_INSTANCE_GIF_SLOT,
 	createGifSlotId,
 	useCanAnimateGifIcons,
 	useGifIconSettings,
@@ -68,7 +69,10 @@ const shouldAnimate = computed(() => {
 
 const iconSrc = computed(() => {
 	if (localGifIcon.value) {
-		const animatedUrl = withGifSlot(getInstanceIconUrl(props.iconPath), gifSlotId)
+		const animatedUrl = withGifSlot(
+			getInstanceIconUrl(props.iconPath),
+			props.selected ? ACTIVE_INSTANCE_GIF_SLOT : gifSlotId,
+		)
 		return shouldAnimate.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(props.iconPath)

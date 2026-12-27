@@ -9,6 +9,7 @@ export interface GifIconSettings {
 	sidebarAnimateOnlySelected: boolean
 	sidebarAnimateOnHover: boolean
 	libraryAnimateOnlyOnHover: boolean
+	syncAllGifIcons: boolean
 }
 
 const DEFAULT_SETTINGS: GifIconSettings = {
@@ -17,6 +18,7 @@ const DEFAULT_SETTINGS: GifIconSettings = {
 	sidebarAnimateOnlySelected: true,
 	sidebarAnimateOnHover: true,
 	libraryAnimateOnlyOnHover: true,
+	syncAllGifIcons: false,
 }
 
 function loadSettings(): GifIconSettings {
@@ -45,6 +47,10 @@ function loadSettings(): GifIconSettings {
 				typeof parsed.libraryAnimateOnlyOnHover === 'boolean'
 					? parsed.libraryAnimateOnlyOnHover
 					: DEFAULT_SETTINGS.libraryAnimateOnlyOnHover,
+			syncAllGifIcons:
+				typeof parsed.syncAllGifIcons === 'boolean'
+					? parsed.syncAllGifIcons
+					: DEFAULT_SETTINGS.syncAllGifIcons,
 		}
 	} catch {
 		return { ...DEFAULT_SETTINGS }
@@ -113,6 +119,7 @@ watch(
 			gifIconSettings.sidebarAnimateOnlySelected,
 			gifIconSettings.sidebarAnimateOnHover,
 			gifIconSettings.libraryAnimateOnlyOnHover,
+			gifIconSettings.syncAllGifIcons,
 		] as const,
 	([
 		enableAnimatedGifIcons,
@@ -120,6 +127,7 @@ watch(
 		sidebarAnimateOnlySelected,
 		sidebarAnimateOnHover,
 		libraryAnimateOnlyOnHover,
+		syncAllGifIcons,
 	]) => {
 		try {
 			window.localStorage.setItem(
@@ -130,6 +138,7 @@ watch(
 					sidebarAnimateOnlySelected,
 					sidebarAnimateOnHover,
 					libraryAnimateOnlyOnHover,
+					syncAllGifIcons,
 				}),
 			)
 		} catch {
@@ -146,6 +155,8 @@ export function useCanAnimateGifIcons() {
 	return canAnimateGifIcons
 }
 
+export const ACTIVE_INSTANCE_GIF_SLOT = 'active'
+
 let nextGifSlotId = 0
 
 export function createGifSlotId(): number {
@@ -153,8 +164,8 @@ export function createGifSlotId(): number {
 	return nextGifSlotId
 }
 
-export function withGifSlot(url: string | null, slotId: number): string | null {
-	if (!url) return url
+export function withGifSlot(url: string | null, slotId: number | string): string | null {
+	if (!url || gifIconSettings.syncAllGifIcons) return url
 	const separator = url.includes('?') ? '&' : '?'
 	return `${url}${separator}gifSlot=${slotId}`
 }

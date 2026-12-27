@@ -42,6 +42,9 @@ const gifLabels = computed(() =>
 				libraryTitle: 'Kütüphane kartlarında yalnızca üzerine gelince oynat',
 				libraryDescription:
 					'Kütüphane sayfasındaki GIF ikonlarını yalnızca fare ile üzerine gelindiğinde oynatır.',
+				syncAllTitle: 'Aynı GIF ikonlarını tüm alanlarda eşle',
+				syncAllDescription:
+					'Açıkken aynı GIF dosyasını kullanan tüm kartlar ve menü ikonları senkron oynar (üzerine gelinen kart diğerini baştan başlatabilir). Kapalıyken yalnızca seçili sol menü ikonu ile kurulum başlığı eşlenir.',
 			}
 		: {
 				heading: 'Animated GIF icons',
@@ -60,6 +63,9 @@ const gifLabels = computed(() =>
 				libraryTitle: 'Only animate library card icons on hover',
 				libraryDescription:
 					'Pause GIF icons on Library cards until you hover over them with your mouse.',
+				syncAllTitle: 'Sync matching GIF icons everywhere',
+				syncAllDescription:
+					'Keep all instances of the same GIF synchronized across Jump in, Library, and sidebar (hovering a paused copy may restart others). When off, only the selected sidebar icon and instance header stay in sync.',
 			},
 )
 const auth = injectAuth()
@@ -308,6 +314,27 @@ provideAppearanceSettings({
 					:disabled="!gifSettings.enableAnimatedGifIcons"
 					aria-labelledby="gif-library-hover-only-label"
 					aria-describedby="gif-library-hover-only-description"
+				/>
+			</div>
+
+			<div
+				class="flex items-center justify-between gap-4 transition-opacity"
+				:class="{ 'opacity-50': !gifSettings.enableAnimatedGifIcons }"
+			>
+				<div>
+					<h3 id="gif-sync-all-label" class="m-0 text-lg font-semibold text-contrast">
+						{{ gifLabels.syncAllTitle }}
+					</h3>
+					<p id="gif-sync-all-description" class="m-0 mt-1">
+						{{ gifLabels.syncAllDescription }}
+					</p>
+				</div>
+				<Toggle
+					id="gif-sync-all"
+					v-model="gifSettings.syncAllGifIcons"
+					:disabled="!gifSettings.enableAnimatedGifIcons"
+					aria-labelledby="gif-sync-all-label"
+					aria-describedby="gif-sync-all-description"
 				/>
 			</div>
 		</div>

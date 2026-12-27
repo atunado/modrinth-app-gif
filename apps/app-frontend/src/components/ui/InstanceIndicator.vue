@@ -4,7 +4,7 @@ import { Avatar, ButtonLink, defineMessages, FormattedTag, useVIntl } from '@mod
 import { computed } from 'vue'
 
 import {
-	createGifSlotId,
+	ACTIVE_INSTANCE_GIF_SLOT,
 	useCanAnimateGifIcons,
 	useGifIconSettings,
 	withGifSlot,
@@ -39,7 +39,6 @@ const props = withDefaults(
 
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
-const gifSlotId = createGifSlotId()
 const localGifIcon = computed(() => {
 	const path = props.instance.icon_path
 	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
@@ -52,7 +51,10 @@ const staticGifPath = computed(() =>
 const staticGifThumbnail = useImageThumbnail(staticGifPath, 96, '', true)
 const iconSrc = computed(() => {
 	if (localGifIcon.value) {
-		const animatedUrl = withGifSlot(getInstanceIconUrl(props.instance.icon_path), gifSlotId)
+		const animatedUrl = withGifSlot(
+			getInstanceIconUrl(props.instance.icon_path),
+			ACTIVE_INSTANCE_GIF_SLOT,
+		)
 		return canAnimateGifIcons.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(props.instance.icon_path)

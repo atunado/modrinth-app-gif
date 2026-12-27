@@ -139,7 +139,7 @@ import { useAppEvent } from '@/composables/use-app-event'
 import { useAppSettings } from '@/composables/use-app-settings.ts'
 import { handleSevereError } from '@/composables/use-error.js'
 import {
-	createGifSlotId,
+	ACTIVE_INSTANCE_GIF_SLOT,
 	useCanAnimateGifIcons,
 	useGifIconSettings,
 	withGifSlot,
@@ -967,7 +967,6 @@ useAppEvent('process', (event) => {
 
 const gifSettings = useGifIconSettings()
 const canAnimateGifIcons = useCanAnimateGifIcons()
-const gifSlotId = createGifSlotId()
 const localGifIcon = computed(() => {
 	const path = instance.value?.icon_path
 	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
@@ -985,7 +984,10 @@ const staticHeaderGifThumbnail = useImageThumbnail(
 )
 const icon = computed(() => {
 	if (localGifIcon.value) {
-		const animatedUrl = withGifSlot(getInstanceIconUrl(instance.value?.icon_path), gifSlotId)
+		const animatedUrl = withGifSlot(
+			getInstanceIconUrl(instance.value?.icon_path),
+			ACTIVE_INSTANCE_GIF_SLOT,
+		)
 		return canAnimateGifIcons.value ? animatedUrl : (staticHeaderGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(instance.value?.icon_path)
