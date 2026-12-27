@@ -1,9 +1,11 @@
-import { reactive, watch } from 'vue'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { computed, reactive, ref, watch } from 'vue'
 
 const STORAGE_KEY = 'modrinth:custom-gif-icon-settings'
 
 export interface GifIconSettings {
 	enableAnimatedGifIcons: boolean
+	pauseWhenUnfocused: boolean
 	sidebarAnimateOnlySelected: boolean
 	sidebarAnimateOnHover: boolean
 	libraryAnimateOnlyOnHover: boolean
@@ -11,6 +13,7 @@ export interface GifIconSettings {
 
 const DEFAULT_SETTINGS: GifIconSettings = {
 	enableAnimatedGifIcons: true,
+	pauseWhenUnfocused: true,
 	sidebarAnimateOnlySelected: true,
 	sidebarAnimateOnHover: true,
 	libraryAnimateOnlyOnHover: true,
@@ -26,6 +29,10 @@ function loadSettings(): GifIconSettings {
 				typeof parsed.enableAnimatedGifIcons === 'boolean'
 					? parsed.enableAnimatedGifIcons
 					: DEFAULT_SETTINGS.enableAnimatedGifIcons,
+			pauseWhenUnfocused:
+				typeof parsed.pauseWhenUnfocused === 'boolean'
+					? parsed.pauseWhenUnfocused
+					: DEFAULT_SETTINGS.pauseWhenUnfocused,
 			sidebarAnimateOnlySelected:
 				typeof parsed.sidebarAnimateOnlySelected === 'boolean'
 					? parsed.sidebarAnimateOnlySelected
@@ -46,16 +53,70 @@ function loadSettings(): GifIconSettings {
 
 const gifIconSettings = reactive<GifIconSettings>(loadSettings())
 
+const isAppFocused = ref(typeof document === 'undefined' ? true : !document.hidden)
+
+if (typeof window !== 'undefined') {
+	let nativeFocused = typeof document === 'undefined' ? true : document.hasFocus()
+	const syncFocus = () => {
+		isAppFocused.value = nativeFocused && (typeof document === 'undefined' || !document.hidden)
+	}
+
+	let fallbackAttached = false
+	const attachBrowserFallback = () => {
+		if (fallbackAttached) return
+		fallbackAttached = true
+		window.addEventListener('focus', () => {
+			nativeFocused = true
+			syncFocus()
+		})
+		window.addEventListener('blur', () => {
+			nativeFocused = false
+			syncFocus()
+		})
+	}
+
+	if (typeof document !== 'undefined') {
+		document.addEventListener('visibilitychange', syncFocus)
+	}
+
+	try {
+		const appWindow = getCurrentWindow()
+		void appWindow
+			.isFocused()
+			.then((focused) => {
+				nativeFocused = focused
+				syncFocus()
+			})
+			.catch(() => {})
+		void appWindow
+			.onFocusChanged(({ payload }) => {
+				nativeFocused = payload
+				syncFocus()
+			})
+			.catch(() => attachBrowserFallback())
+	} catch {
+		attachBrowserFallback()
+	}
+}
+
+const canAnimateGifIcons = computed(
+	() =>
+		gifIconSettings.enableAnimatedGifIcons &&
+		(!gifIconSettings.pauseWhenUnfocused || isAppFocused.value),
+)
+
 watch(
 	() =>
 		[
 			gifIconSettings.enableAnimatedGifIcons,
+			gifIconSettings.pauseWhenUnfocused,
 			gifIconSettings.sidebarAnimateOnlySelected,
 			gifIconSettings.sidebarAnimateOnHover,
 			gifIconSettings.libraryAnimateOnlyOnHover,
 		] as const,
 	([
 		enableAnimatedGifIcons,
+		pauseWhenUnfocused,
 		sidebarAnimateOnlySelected,
 		sidebarAnimateOnHover,
 		libraryAnimateOnlyOnHover,
@@ -65,6 +126,7 @@ watch(
 				STORAGE_KEY,
 				JSON.stringify({
 					enableAnimatedGifIcons,
+					pauseWhenUnfocused,
 					sidebarAnimateOnlySelected,
 					sidebarAnimateOnHover,
 					libraryAnimateOnlyOnHover,
@@ -78,4 +140,8 @@ watch(
 
 export function useGifIconSettings() {
 	return gifIconSettings
+}
+
+export function useCanAnimateGifIcons() {
+	return canAnimateGifIcons
 }

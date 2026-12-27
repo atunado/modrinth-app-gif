@@ -3,6 +3,8 @@ import { GameIcon, LeftArrowIcon } from '@modrinth/assets'
 import { Avatar, ButtonLink, defineMessages, FormattedTag, useVIntl } from '@modrinth/ui'
 import { computed } from 'vue'
 
+import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import { getInstanceIconUrl } from '@/helpers/instance'
 
 const { formatMessage } = useVIntl()
@@ -30,6 +32,25 @@ const props = withDefaults(
 	{ backTab: undefined },
 )
 
+const gifSettings = useGifIconSettings()
+const canAnimateGifIcons = useCanAnimateGifIcons()
+const localGifIcon = computed(() => {
+	const path = props.instance.icon_path
+	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
+})
+const staticGifPath = computed(() =>
+	localGifIcon.value && (!gifSettings.enableAnimatedGifIcons || gifSettings.pauseWhenUnfocused)
+		? localGifIcon.value
+		: undefined,
+)
+const staticGifThumbnail = useImageThumbnail(staticGifPath, 96, '', true)
+const iconSrc = computed(() => {
+	if (localGifIcon.value && !canAnimateGifIcons.value) {
+		return staticGifThumbnail.value ?? getInstanceIconUrl(props.instance.icon_path)
+	}
+	return getInstanceIconUrl(props.instance.icon_path)
+})
+
 const instanceLink = computed(() => {
 	const base = `/instance/${encodeURIComponent(props.instance.id)}`
 	return props.backTab ? `${base}/${props.backTab}` : base
@@ -41,7 +62,7 @@ const instanceLink = computed(() => {
 		<router-link :to="instanceLink" tabindex="-1" class="flex flex-col gap-4 text-primary">
 			<span class="flex items-center gap-2">
 				<Avatar
-					:src="getInstanceIconUrl(instance.icon_path)"
+					:src="iconSrc"
 					:alt="instance.name"
 					size="48px"
 					pad-transparent-corners

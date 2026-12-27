@@ -46,6 +46,8 @@ import type { Component } from 'vue'
 import { computed, useTemplateRef } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import { getInstanceIconUrl } from '@/helpers/instance'
 import { copyToClipboard, createInstanceShortcut } from '@/helpers/utils'
 import type {
@@ -132,6 +134,26 @@ const props = withDefaults(
 		shortcutInstanceId: undefined,
 	},
 )
+
+const gifSettings = useGifIconSettings()
+const canAnimateGifIcons = useCanAnimateGifIcons()
+const localGifInstanceIcon = computed(() => {
+	const path = props.instanceIcon
+	return path && !/^https?:/.test(path) && path.toLowerCase().endsWith('.gif') ? path : undefined
+})
+const staticGifInstanceIconPath = computed(() =>
+	localGifInstanceIcon.value &&
+	(!gifSettings.enableAnimatedGifIcons || gifSettings.pauseWhenUnfocused)
+		? localGifInstanceIcon.value
+		: undefined,
+)
+const staticGifInstanceIconThumbnail = useImageThumbnail(staticGifInstanceIconPath, 64, '', true)
+const resolvedInstanceIcon = computed(() => {
+	if (localGifInstanceIcon.value && !canAnimateGifIcons.value) {
+		return staticGifInstanceIconThumbnail.value ?? getInstanceIconUrl(props.instanceIcon)
+	}
+	return getInstanceIconUrl(props.instanceIcon)
+})
 
 const playingOtherWorld = computed(() => props.playingInstance && !props.playingWorld)
 const hasPlayersTooltip = computed(
@@ -576,7 +598,7 @@ function openContextMenu(event: MouseEvent) {
 								:to="`/instance/${instanceId}`"
 							>
 								<Avatar
-									:src="getInstanceIconUrl(instanceIcon)"
+									:src="resolvedInstanceIcon"
 									size="16px"
 									:tint-by="instanceId"
 									class="shrink-0"

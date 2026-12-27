@@ -30,6 +30,9 @@ const gifLabels = computed(() =>
 				masterTitle: 'Hareketli GIF ikonlarını etkinleştir',
 				masterDescription:
 					'Kapatıldığında tüm GIF ikonları standart Modrinth App gibi ilk karede sabit durur. Dosyalarınız silinmez.',
+				pauseUnfocusedTitle: "Uygulama arka plandayken GIF'leri durdur",
+				pauseUnfocusedDescription:
+					'Modrinth App ön planda değilken (ör. oyun oynarken veya başka pencereye geçtiğinde) tüm GIF ikonlarını ilk karede duraklatır.',
 				sidebarTitle: 'Sol menüde yalnızca seçili ikonu oynat',
 				sidebarDescription:
 					'Sol menüdeki GIF ikonlarını yalnızca şu an seçili olan kurulum için oynatır.',
@@ -45,6 +48,9 @@ const gifLabels = computed(() =>
 				masterTitle: 'Enable animated GIF icons',
 				masterDescription:
 					'Turn off to freeze all GIF icons on their first frame like standard Modrinth App. Your GIF files are kept.',
+				pauseUnfocusedTitle: 'Pause GIF icons when app is unfocused',
+				pauseUnfocusedDescription:
+					'Pause all GIF icons on their first frame whenever Modrinth App is not in the foreground (for example while gaming).',
 				sidebarTitle: 'Only animate selected sidebar icon',
 				sidebarDescription:
 					'Pause GIF icons in the left sidebar except for the currently selected instance.',
@@ -213,6 +219,27 @@ provideAppearanceSettings({
 					v-model="gifSettings.enableAnimatedGifIcons"
 					aria-labelledby="gif-enable-master-label"
 					aria-describedby="gif-enable-master-description"
+				/>
+			</div>
+
+			<div
+				class="flex items-center justify-between gap-4 transition-opacity"
+				:class="{ 'opacity-50': !gifSettings.enableAnimatedGifIcons }"
+			>
+				<div>
+					<h3 id="gif-pause-unfocused-label" class="m-0 text-lg font-semibold text-contrast">
+						{{ gifLabels.pauseUnfocusedTitle }}
+					</h3>
+					<p id="gif-pause-unfocused-description" class="m-0 mt-1">
+						{{ gifLabels.pauseUnfocusedDescription }}
+					</p>
+				</div>
+				<Toggle
+					id="gif-pause-unfocused"
+					v-model="gifSettings.pauseWhenUnfocused"
+					:disabled="!gifSettings.enableAnimatedGifIcons"
+					aria-labelledby="gif-pause-unfocused-label"
+					aria-describedby="gif-pause-unfocused-description"
 				/>
 			</div>
 

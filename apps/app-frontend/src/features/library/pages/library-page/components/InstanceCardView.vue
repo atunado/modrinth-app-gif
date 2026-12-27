@@ -3,7 +3,7 @@ import { Avatar, truncatedTooltip } from '@modrinth/ui'
 import { computed, ref } from 'vue'
 
 import { useAppSettings } from '@/composables/use-app-settings.ts'
-import { useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
 import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import type { LibraryInstance } from '@/features/library/library-instance'
 import { getInstanceIconUrl } from '@/helpers/instance'
@@ -21,6 +21,7 @@ const props = withDefaults(
 )
 
 const gifSettings = useGifIconSettings()
+const canAnimateGifIcons = useCanAnimateGifIcons()
 const isHovered = ref(false)
 const localGifIcon = computed(() => {
 	const path = props.instance.icon_path
@@ -42,7 +43,9 @@ const thumbnail = useImageThumbnail(
 )
 const staticGifPath = computed(() =>
 	localGifIcon.value &&
-	(!gifSettings.enableAnimatedGifIcons || gifSettings.libraryAnimateOnlyOnHover)
+	(!gifSettings.enableAnimatedGifIcons ||
+		gifSettings.pauseWhenUnfocused ||
+		gifSettings.libraryAnimateOnlyOnHover)
 		? localGifIcon.value
 		: undefined,
 )
@@ -54,7 +57,7 @@ const staticGifThumbnail = useImageThumbnail(
 )
 const shouldAnimateGif = computed(
 	() =>
-		gifSettings.enableAnimatedGifIcons &&
+		canAnimateGifIcons.value &&
 		(!gifSettings.libraryAnimateOnlyOnHover || isHovered.value),
 )
 const iconSrc = computed(() => {

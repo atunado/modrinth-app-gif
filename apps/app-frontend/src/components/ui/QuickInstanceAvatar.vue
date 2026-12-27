@@ -2,7 +2,7 @@
 import { Avatar } from '@modrinth/ui'
 import { computed } from 'vue'
 
-import { useGifIconSettings } from '@/composables/use-gif-icon-settings'
+import { useCanAnimateGifIcons, useGifIconSettings } from '@/composables/use-gif-icon-settings'
 import { useImageThumbnail } from '@/composables/use-image-thumbnail'
 import { getInstanceIconUrl } from '@/helpers/instance'
 
@@ -25,6 +25,7 @@ const props = withDefaults(
 )
 
 const gifSettings = useGifIconSettings()
+const canAnimateGifIcons = useCanAnimateGifIcons()
 
 const localGifIcon = computed(() => {
 	const path = props.iconPath
@@ -34,7 +35,9 @@ const localGifIcon = computed(() => {
 const needsStaticFrame = computed(
 	() =>
 		!!localGifIcon.value &&
-		(!gifSettings.enableAnimatedGifIcons || gifSettings.sidebarAnimateOnlySelected),
+		(!gifSettings.enableAnimatedGifIcons ||
+			gifSettings.pauseWhenUnfocused ||
+			gifSettings.sidebarAnimateOnlySelected),
 )
 
 const staticGifPath = computed(() => (needsStaticFrame.value ? localGifIcon.value : undefined))
@@ -48,7 +51,7 @@ const staticGifThumbnail = useImageThumbnail(
 
 const shouldAnimate = computed(
 	() =>
-		gifSettings.enableAnimatedGifIcons &&
+		canAnimateGifIcons.value &&
 		(!gifSettings.sidebarAnimateOnlySelected ||
 			props.selected ||
 			(gifSettings.sidebarAnimateOnHover && props.hovered)),
