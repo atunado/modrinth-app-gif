@@ -150,17 +150,31 @@ watch(
 	{ immediate: true },
 )
 
+function getDetectionCacheKey(source: string | undefined): string | undefined {
+	if (!source || (!source.includes('gifSlot=') && !source.includes('gifSync='))) return source
+	try {
+		const url = new URL(source, window.location.href)
+		url.searchParams.delete('gifSlot')
+		url.searchParams.delete('gifSync')
+		return url.toString()
+	} catch {
+		return source
+	}
+}
+
 function applyCachedDetection(source: string | undefined) {
-	const cached = source ? detectionCache.get(source) : undefined
+	const cacheKey = getDetectionCacheKey(source)
+	const cached = cacheKey ? detectionCache.get(cacheKey) : undefined
 	pixelated.value = cached?.pixelated ?? false
 	hasTransparentCorners.value = cached?.transparentCorners ?? false
 	hasDetectedCorners.value = cached?.transparentCorners !== undefined
 }
 
 function cacheDetection(source: string | undefined, transparentCorners?: boolean) {
-	if (!source) return
-	const cached = detectionCache.get(source)
-	detectionCache.set(source, {
+	const cacheKey = getDetectionCacheKey(source)
+	if (!cacheKey) return
+	const cached = detectionCache.get(cacheKey)
+	detectionCache.set(cacheKey, {
 		pixelated: pixelated.value,
 		transparentCorners: transparentCorners ?? cached?.transparentCorners,
 	})
@@ -214,7 +228,7 @@ function onLoad() {
 	const source = image.currentSrc
 	if (detectingSource === source) return
 
-	const cacheKey = cachedSrc.value
+	const cacheKey = getDetectionCacheKey(cachedSrc.value)
 	pixelated.value = !!image.naturalWidth && image.naturalWidth < 32
 	cacheDetection(cacheKey)
 

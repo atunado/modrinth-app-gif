@@ -6,6 +6,7 @@ import { useAppSettings } from '@/composables/use-app-settings.ts'
 import {
 	createGifSlotId,
 	useCanAnimateGifIcons,
+	useGifAnimationSync,
 	useGifIconSettings,
 	withGifSlot,
 } from '@/composables/use-gif-icon-settings'
@@ -68,11 +69,21 @@ const shouldAnimateGif = computed(
 )
 const iconSrc = computed(() => {
 	if (localGifIcon.value) {
-		const animatedUrl = withGifSlot(getInstanceIconUrl(props.instance.icon_path), gifSlotId)
+		const animatedUrl = withGifSlot(
+			getInstanceIconUrl(props.instance.icon_path),
+			gifSlotId,
+			localGifIcon.value,
+		)
 		return shouldAnimateGif.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return localIcon.value ? thumbnail.value : getInstanceIconUrl(props.instance.icon_path)
 })
+
+useGifAnimationSync(
+	() => localGifIcon.value,
+	() => shouldAnimateGif.value,
+	() => gifSlotId,
+)
 
 const nameRef = ref<HTMLElement | null>(null)
 const versionRef = ref<HTMLElement | null>(null)
@@ -103,7 +114,7 @@ const versionRef = ref<HTMLElement | null>(null)
 				size="100%"
 				:src="iconSrc"
 				cache-icon
-				loading="lazy"
+				:loading="localGifIcon ? 'eager' : 'lazy'"
 				:tint-by="instance.id"
 				alt=""
 				no-shadow

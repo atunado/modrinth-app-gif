@@ -141,6 +141,7 @@ import { handleSevereError } from '@/composables/use-error.js'
 import {
 	ACTIVE_INSTANCE_GIF_SLOT,
 	useCanAnimateGifIcons,
+	useGifAnimationSync,
 	useGifIconSettings,
 	withGifSlot,
 } from '@/composables/use-gif-icon-settings'
@@ -987,11 +988,18 @@ const icon = computed(() => {
 		const animatedUrl = withGifSlot(
 			getInstanceIconUrl(instance.value?.icon_path),
 			ACTIVE_INSTANCE_GIF_SLOT,
+			localGifIcon.value,
 		)
 		return canAnimateGifIcons.value ? animatedUrl : (staticHeaderGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(instance.value?.icon_path)
 })
+
+useGifAnimationSync(
+	() => localGifIcon.value,
+	() => canAnimateGifIcons.value,
+	() => ACTIVE_INSTANCE_GIF_SLOT,
+)
 
 const timePlayed = computed(() => {
 	return instance.value

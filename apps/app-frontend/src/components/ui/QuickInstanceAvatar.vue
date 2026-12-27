@@ -6,6 +6,7 @@ import {
 	ACTIVE_INSTANCE_GIF_SLOT,
 	createGifSlotId,
 	useCanAnimateGifIcons,
+	useGifAnimationSync,
 	useGifIconSettings,
 	withGifSlot,
 } from '@/composables/use-gif-icon-settings'
@@ -72,11 +73,18 @@ const iconSrc = computed(() => {
 		const animatedUrl = withGifSlot(
 			getInstanceIconUrl(props.iconPath),
 			props.selected ? ACTIVE_INSTANCE_GIF_SLOT : gifSlotId,
+			localGifIcon.value,
 		)
 		return shouldAnimate.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(props.iconPath)
 })
+
+useGifAnimationSync(
+	() => localGifIcon.value,
+	() => shouldAnimate.value,
+	() => (props.selected ? ACTIVE_INSTANCE_GIF_SLOT : gifSlotId),
+)
 </script>
 
 <template>

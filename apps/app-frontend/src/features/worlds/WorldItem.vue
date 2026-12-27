@@ -49,6 +49,7 @@ import { useRouter } from 'vue-router'
 import {
 	createGifSlotId,
 	useCanAnimateGifIcons,
+	useGifAnimationSync,
 	useGifIconSettings,
 	withGifSlot,
 } from '@/composables/use-gif-icon-settings'
@@ -160,13 +161,23 @@ const shouldAnimateInstanceGif = computed(
 )
 const resolvedInstanceIcon = computed(() => {
 	if (localGifInstanceIcon.value) {
-		const animatedUrl = withGifSlot(getInstanceIconUrl(props.instanceIcon), gifSlotId)
+		const animatedUrl = withGifSlot(
+			getInstanceIconUrl(props.instanceIcon),
+			gifSlotId,
+			localGifInstanceIcon.value,
+		)
 		return shouldAnimateInstanceGif.value
 			? animatedUrl
 			: (staticGifInstanceIconThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(props.instanceIcon)
 })
+
+useGifAnimationSync(
+	() => localGifInstanceIcon.value,
+	() => shouldAnimateInstanceGif.value,
+	() => gifSlotId,
+)
 
 const playingOtherWorld = computed(() => props.playingInstance && !props.playingWorld)
 const hasPlayersTooltip = computed(

@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import {
 	ACTIVE_INSTANCE_GIF_SLOT,
 	useCanAnimateGifIcons,
+	useGifAnimationSync,
 	useGifIconSettings,
 	withGifSlot,
 } from '@/composables/use-gif-icon-settings'
@@ -54,11 +55,18 @@ const iconSrc = computed(() => {
 		const animatedUrl = withGifSlot(
 			getInstanceIconUrl(props.instance.icon_path),
 			ACTIVE_INSTANCE_GIF_SLOT,
+			localGifIcon.value,
 		)
 		return canAnimateGifIcons.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(props.instance.icon_path)
 })
+
+useGifAnimationSync(
+	() => localGifIcon.value,
+	() => canAnimateGifIcons.value,
+	() => ACTIVE_INSTANCE_GIF_SLOT,
+)
 
 const instanceLink = computed(() => {
 	const base = `/instance/${encodeURIComponent(props.instance.id)}`

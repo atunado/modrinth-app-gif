@@ -24,6 +24,7 @@ import { handleSevereError } from '@/composables/use-error.js'
 import {
 	createGifSlotId,
 	useCanAnimateGifIcons,
+	useGifAnimationSync,
 	useGifIconSettings,
 	withGifSlot,
 } from '@/composables/use-gif-icon-settings'
@@ -94,11 +95,21 @@ const shouldAnimateGif = computed(
 )
 const iconSrc = computed(() => {
 	if (localGifIcon.value) {
-		const animatedUrl = withGifSlot(getInstanceIconUrl(props.instance.icon_path), gifSlotId)
+		const animatedUrl = withGifSlot(
+			getInstanceIconUrl(props.instance.icon_path),
+			gifSlotId,
+			localGifIcon.value,
+		)
 		return shouldAnimateGif.value ? animatedUrl : (staticGifThumbnail.value ?? animatedUrl)
 	}
 	return getInstanceIconUrl(props.instance.icon_path)
 })
+
+useGifAnimationSync(
+	() => localGifIcon.value,
+	() => shouldAnimateGif.value,
+	() => gifSlotId,
+)
 const loading = ref(false)
 const modLoading = computed(
 	() =>

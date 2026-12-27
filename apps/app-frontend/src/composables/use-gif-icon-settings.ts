@@ -157,6 +157,49 @@ export function useCanAnimateGifIcons() {
 
 export const ACTIVE_INSTANCE_GIF_SLOT = 'active'
 
+const activeGifSyncEpoch = ref(0)
+const globalToggleEpoch = ref(0)
+const globalGifSyncEpochs = reactive<Record<string, number>>({})
+let pendingActiveResync = false
+const pendingGlobalResyncPaths = new Set<string>()
+
+watch(
+	() => gifIconSettings.syncAllGifIcons,
+	(enabled) => {
+		if (!enabled || typeof window === 'undefined') return
+		window.requestAnimationFrame(() => {
+			if (!gifIconSettings.syncAllGifIcons) return
+			globalToggleEpoch.value += 1
+		})
+	},
+)
+
+export function resyncActiveInstanceGif() {
+	if (typeof window === 'undefined' || pendingActiveResync) return
+	pendingActiveResync = true
+	window.requestAnimationFrame(() => {
+		pendingActiveResync = false
+		activeGifSyncEpoch.value += 1
+	})
+}
+
+export function resyncGlobalGif(iconPath: string | null | undefined) {
+	if (
+		typeof window === 'undefined' ||
+		!gifIconSettings.syncAllGifIcons ||
+		!iconPath ||
+		pendingGlobalResyncPaths.has(iconPath)
+	) {
+		return
+	}
+	pendingGlobalResyncPaths.add(iconPath)
+	window.requestAnimationFrame(() => {
+		pendingGlobalResyncPaths.delete(iconPath)
+		if (!gifIconSettings.syncAllGifIcons) return
+		globalGifSyncEpochs[iconPath] = (globalGifSyncEpochs[iconPath] ?? 0) + 1
+	})
+}
+
 let nextGifSlotId = 0
 
 export function createGifSlotId(): number {
@@ -164,8 +207,39 @@ export function createGifSlotId(): number {
 	return nextGifSlotId
 }
 
-export function withGifSlot(url: string | null, slotId: number | string): string | null {
-	if (!url || gifIconSettings.syncAllGifIcons) return url
+export function withGifSlot(
+	url: string | null,
+	slotId: number | string,
+	iconPath?: string | null,
+): string | null {
+	if (!url) return url
 	const separator = url.includes('?') ? '&' : '?'
+	if (gifIconSettings.syncAllGifIcons) {
+		const epoch =
+			(iconPath ? (globalGifSyncEpochs[iconPath] ?? 0) : 0) + globalToggleEpoch.value
+		return `${url}${separator}gifSync=${epoch}`
+	}
+	if (slotId === ACTIVE_INSTANCE_GIF_SLOT) {
+		return `${url}${separator}gifSlot=${slotId}&gifSync=${activeGifSyncEpoch.value}`
+	}
 	return `${url}${separator}gifSlot=${slotId}`
+}
+
+export function useGifAnimationSync(
+	localGifIcon: () => string | undefined,
+	shouldAnimate: () => boolean,
+	slotId: () => number | string,
+) {
+	watch(
+		[localGifIcon, shouldAnimate, slotId],
+		([path, animating, slot]) => {
+			if (!path || !animating) return
+			if (gifIconSettings.syncAllGifIcons) {
+				resyncGlobalGif(path)
+			} else if (slot === ACTIVE_INSTANCE_GIF_SLOT) {
+				resyncActiveInstanceGif()
+			}
+		},
+		{ immediate: true, flush: 'post' },
+	)
 }
